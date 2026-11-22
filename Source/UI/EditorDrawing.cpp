@@ -389,7 +389,7 @@ void NeomorphX1AudioProcessorEditor::drawBottomStatusStrip (juce::Graphics& g, j
 void NeomorphX1AudioProcessorEditor::drawSceneLeds (juce::Graphics& g, float w, float h)
 {
     constexpr float ledX[4] = { 0.4976f, 0.5369f, 0.5762f, 0.6173f };
-    const float ledY        = 0.6160f * h;
+    const float ledY        = 0.6140f * h;
     const float ledRadius   = 0.0042f * w;
 
     const bool ledActive[4] = {

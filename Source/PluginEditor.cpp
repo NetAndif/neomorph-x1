@@ -1408,7 +1408,7 @@ void NeomorphX1AudioProcessorEditor::resized()
 
     // 0. Top-Bar Preset-Verwaltung (exakte Koordinaten)
     const float presetLeft   = 0.3600f * w;
-    const float presetTop    = 0.0110f * h;
+    const float presetTop    = 0.0100f * h;
     const float presetRight  = 0.5965f * w;
     const float presetBottom = 0.0490f * h;
     presetBox.setBounds (
@@ -1591,7 +1591,7 @@ void NeomorphX1AudioProcessorEditor::resized()
     }
 
     // 8. Pitch- & Mod-Wheel (exakte Koordinaten)
-    const float wheelTopY    = 0.6290f * h;
+    const float wheelTopY    = 0.5800f * h;
     const float wheelBottomY = 0.8444f * h;
     const float wheelHeight  = wheelBottomY - wheelTopY;
     const float wheelWidth   = 0.042f * w;

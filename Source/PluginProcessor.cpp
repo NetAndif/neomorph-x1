@@ -621,6 +621,9 @@ namespace
                     const float fegMorphMod = (fegTarget[s] == 3) ? fegRawVal[s] : 0.0f;
                     const float fegPitchMod = (fegTarget[s] == 4) ? (fegRawVal[s] * 12.0f) : 0.0f;
                     const float fegCutMod   = (fegTarget[s] == 1) ? (fegRawVal[s] * 4.0f)  : 0.0f;
+                    const float fegPan1Mod  = (fegTarget[s] == 6 || fegTarget[s] == 7) ? fegRawVal[s] : 0.0f;
+                    const float fegPan2Mod  = (fegTarget[s] == 6 || fegTarget[s] == 8) ? fegRawVal[s] : 0.0f;
+                    const float fegResMod   = (fegTarget[s] == 9) ? (fegRawVal[s] * 0.85f) : 0.0f;
 
                     const float seqPitchMod = (seqMode[s] == 1) ? (seqRawVal[s] * 12.0f) : 0.0f;
                     const float seqCutMod   = (seqMode[s] == 2) ? (seqRawVal[s] * 4.0f)  : 0.0f;
@@ -643,7 +646,8 @@ namespace
 
                         const float pos  = juce::jlimit (0.0f, 1.0f, oscP.position->load() + fegPosMod + seqPosMod + slotPosMod);
                         const float mrph = juce::jlimit (0.0f, 1.0f, oscP.morph->load() + fegMorphMod + acc.oscMorph);
-                        const float slotPanMod = (o == 0) ? acc.osc1Pan : acc.osc2Pan;
+                        const float slotPanMod = (o == 0) ? (acc.osc1Pan + fegPan1Mod)
+                                  : (acc.osc2Pan + fegPan2Mod);
                         const float pan        = juce::jlimit (-1.0f, 1.0f, oscP.pan->load() + slotPanMod);
                         const float lvl  = juce::jlimit (0.0f, 1.25f, oscP.level->load() + slotLvlMod);
 
@@ -701,7 +705,7 @@ namespace
                     if (fltRouting != 2)
                     {
                         const float baseCut  = scP.filter.cutoff->load();
-                        const float res      = juce::jlimit (0.0f, 0.98f, scP.filter.resonance->load() + acc.resonance);
+                        const float res      = juce::jlimit (0.0f, 0.98f, scP.filter.resonance->load() + acc.resonance + fegResMod);
                         const float drive    = scP.filter.drive->load();
                         const float envAmt   = scP.filter.envAmt->load();
                         const float keytrack = scP.filter.keytrack->load();
@@ -1125,13 +1129,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout NeomorphX1AudioProcessor::cr
         const auto fegLabel  = sceneLabel + "Free EG ";
 
         const juce::StringArray fegTargets = {
-            "Off", "Filter Cutoff", "Osc 1+2 Position", "Osc 1+2 Morph", "Osc Pitch", "Scene Morph"
+            "Off", "Filter Cutoff", "Osc 1+2 Position", "Osc 1+2 Morph", "Osc Pitch", "Scene Morph", "Osc 1+2 Pan", "Osc 1 Pan", "Osc 2 Pan", "Filter Resonance"
         };
         const juce::StringArray fegModes = {
             "One-Shot", "Sustain Hold", "Loop (Fwd)", "Loop (Ping-Pong)"
         };
         const juce::StringArray fegSyncs = {
-            "Free (Sec)", "1/1 Bar", "1/2 Note", "1/4 Note", "1/8 Note", "1/16 Note"
+            "Free (Sec)", "1/1 Bar", "1/2 Bar", "1/4 Bar", "1/8 Bar", "1/16 Bar"
         };
 
         params.push_back (std::make_unique<juce::AudioParameterChoice> (

@@ -248,13 +248,13 @@ void NeomorphX1AudioProcessorEditor::initTabControls()
 
     // --- Tab 4: Free EG Controls ---
     const juce::StringArray fegTargetItems = {
-        "Off", "Filter Cutoff", "Osc 1+2 Position", "Osc 1+2 Morph", "Osc Pitch", "Scene Morph"
+        "Off", "Filter Cutoff", "Osc 1+2 Position", "Osc 1+2 Morph", "Osc Pitch", "Scene Morph", "Osc 1+2 Pan", "Osc 1 Pan", "Osc 2 Pan", "Filter Resonance"
     };
     const juce::StringArray fegModeItems = {
         "One-Shot", "Sustain Hold", "Loop (Fwd)", "Loop (Ping-Pong)"
     };
     const juce::StringArray fegSyncItems = {
-        "Free (Sec)", "1/1 Bar", "1/2 Note", "1/4 Note", "1/8 Note", "1/16 Note"
+        "Free (Sec)", "1/1 Bar", "1/2 Bar", "1/4 Bar", "1/8 Bar", "1/16 Bar"
     };
 
     auto mirrorFegParam = [this] (const juce::String& suffix)
@@ -502,7 +502,7 @@ void NeomorphX1AudioProcessorEditor::initTabControls()
     }
 
     const juce::StringArray lfoSyncItems = {
-        "Free (Hz)", "1/1 Bar", "1/2 Note", "1/4 Note", "1/8 Note", "1/16 Note"
+        "Free (Hz)", "1/1 Bar", "1/2 Bar", "1/4 Bar", "1/8 Bar", "1/16 Bar"
     };
 
     auto mirrorLfoParam = [this] (const juce::String& suffix)

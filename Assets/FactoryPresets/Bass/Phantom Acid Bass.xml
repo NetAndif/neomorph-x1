@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PARAMETERS presetName="Phantom Acid Bass" presetCategory="Factory/Bass" presetAuthor="NetAndif"
+            presetNotes="Rubbery mono-style acid bass with a resonant filter envelope, octave movement and pulse-width modulation.">
+  <PARAM id="scene_1" value="1.0"/>
+  <PARAM id="scene_morph" value="0.4440000355243683"/>
+  <PARAM id="scene_2" value="0.75"/>
+  <PARAM id="s1_osc1_wave" value="2"/>
+  <PARAM id="s1_osc1_octave" value="-1"/>
+  <PARAM id="s1_osc1_detune" value="-3.499999284744263"/>
+  <PARAM id="s1_osc1_position" value="0.68"/>
+  <PARAM id="s1_osc1_level" value="0.9"/>
+  <PARAM id="s1_osc2_wave" value="4"/>
+  <PARAM id="s1_osc2_octave" value="-1"/>
+  <PARAM id="s1_osc2_detune" value="7.000000953674316"/>
+  <PARAM id="s1_osc2_position" value="0.82"/>
+  <PARAM id="s1_osc2_level" value="0.58"/>
+  <PARAM id="s1_flt_type" value="1"/>
+  <PARAM id="s1_flt_cutoff" value="290.0"/>
+  <PARAM id="s1_flt_resonance" value="0.72"/>
+  <PARAM id="s1_flt_drive" value="0.68"/>
+  <PARAM id="s1_flt_env_amt" value="0.8200001120567322"/>
+  <PARAM id="s1_env1_attack" value="0.002"/>
+  <PARAM id="s1_env1_decay" value="0.32"/>
+  <PARAM id="s1_env1_sustain" value="0.42"/>
+  <PARAM id="s1_env1_release" value="0.12"/>
+  <PARAM id="s1_env2_attack" value="0.002"/>
+  <PARAM id="s1_env2_decay" value="0.18"/>
+  <PARAM id="s1_env2_sustain" value="0.12"/>
+  <PARAM id="s1_env2_release" value="0.08"/>
+  <PARAM id="s1_lfo1_rate" value="0.8"/>
+  <PARAM id="s1_lfo1_depth" value="0.42"/>
+  <PARAM id="s1_mod1_src" value="1"/>
+  <PARAM id="s1_mod1_dst" value="1"/>
+  <PARAM id="s1_mod1_amt" value="0.28"/>
+  <PARAM id="s1_mod2_src" value="4"/>
+  <PARAM id="s1_mod2_dst" value="12"/>
+  <PARAM id="s1_mod2_amt" value="0.48"/>
+  <PARAM id="s2_osc1_wave" value="3"/>
+  <PARAM id="s2_osc1_octave" value="-2"/>
+  <PARAM id="s2_osc1_detune" value="-5.0"/>
+  <PARAM id="s2_osc1_position" value="0.75"/>
+  <PARAM id="s2_osc1_level" value="0.75"/>
+  <PARAM id="s2_osc2_wave" value="2"/>
+  <PARAM id="s2_osc2_octave" value="-1"/>
+  <PARAM id="s2_osc2_detune" value="5.000000953674316"/>
+  <PARAM id="s2_osc2_position" value="0.48"/>
+  <PARAM id="s2_osc2_level" value="0.52"/>
+  <PARAM id="s2_flt_type" value="1"/>
+  <PARAM id="s2_flt_cutoff" value="650.0"/>
+  <PARAM id="s2_flt_resonance" value="0.58"/>
+  <PARAM id="s2_flt_drive" value="0.72"/>
+  <PARAM id="s2_flt_env_amt" value="0.55"/>
+  <PARAM id="s2_env1_attack" value="0.003"/>
+  <PARAM id="s2_env1_decay" value="0.22"/>
+  <PARAM id="s2_env1_sustain" value="0.35"/>
+  <PARAM id="s2_env1_release" value="0.1"/>
+  <PARAM id="knob_1" value="0.800000011920929"/>
+  <PARAM id="knob_10"/>
+  <PARAM id="knob_2"/>
+  <PARAM id="knob_3" value="0.0"/>
+  <PARAM id="knob_4"/>
+  <PARAM id="knob_5"/>
+  <PARAM id="knob_6"/>
+  <PARAM id="knob_7"/>
+  <PARAM id="knob_8"/>
+  <PARAM id="knob_9"/>
+  <PARAM id="mod_wheel" value="0.0"/>
+  <PARAM id="pitch_wheel"/>
+  <PARAM id="s1_feg_amount" value="0.4500000774860382"/>
+  <PARAM id="s1_feg_mode"/>
+  <PARAM id="s1_feg_pt1_t"/>
+  <PARAM id="s1_feg_pt1_v"/>
+  <PARAM id="s1_feg_pt2_t"/>
+  <PARAM id="s1_feg_pt2_v"/>
+  <PARAM id="s1_feg_pt3_t"/>
+  <PARAM id="s1_feg_pt3_v"/>
+  <PARAM id="s1_feg_pt4_t"/>
+  <PARAM id="s1_feg_pt4_v"/>
+  <PARAM id="s1_feg_pt5_t"/>
+  <PARAM id="s1_feg_pt5_v"/>
+  <PARAM id="s1_feg_pt6_t"/>
+  <PARAM id="s1_feg_pt6_v"/>
+  <PARAM id="s1_feg_smooth"/>
+  <PARAM id="s1_feg_sync"/>
+  <PARAM id="s1_feg_target" value="0.0"/>
+  <PARAM id="s1_feg_time" value="2.399999856948853"/>
+  <PARAM id="s1_flt_keytrack" value="0.5"/>
+  <PARAM id="s1_flt_routing"/>
+  <PARAM id="s1_flt_vel_sens" value="0.25"/>
+  <PARAM id="s1_lfo1_fade"/>
+  <PARAM id="s1_lfo1_sync"/>
+  <PARAM id="s1_mod3_amt" value="-2.235174179077148e-8"/>
+  <PARAM id="s1_mod3_dst" value="0.0"/>
+  <PARAM id="s1_mod3_src" value="0.0"/>
+  <PARAM id="s1_mod4_amt"/>
+  <PARAM id="s1_mod4_dst"/>
+  <PARAM id="s1_mod4_src"/>
+  <PARAM id="s1_osc1_morph" value="0.0"/>
+  <PARAM id="s1_osc1_pan" value="-2.235174179077148e-8"/>
+  <PARAM id="s1_osc1_phase" value="0.0"/>
+  <PARAM id="s1_osc1_semi"/>
+  <PARAM id="s1_osc2_morph" value="0.0"/>
+  <PARAM id="s1_osc2_pan" value="-2.235174179077148e-8"/>
+  <PARAM id="s1_osc2_phase" value="0.0"/>
+  <PARAM id="s1_osc2_semi"/>
+  <PARAM id="s1_seq_amount" value="0.25"/>
+  <PARAM id="s1_seq_gate" value="0.6499999761581421"/>
+  <PARAM id="s1_seq_length"/>
+  <PARAM id="s1_seq_mode"/>
+  <PARAM id="s1_seq_rate"/>
+  <PARAM id="s1_seq_st10_g"/>
+  <PARAM id="s1_seq_st10_v"/>
+  <PARAM id="s1_seq_st11_g"/>
+  <PARAM id="s1_seq_st11_v" value="1.0"/>
+  <PARAM id="s1_seq_st12_g"/>
+  <PARAM id="s1_seq_st12_v"/>
+  <PARAM id="s1_seq_st13_g"/>
+  <PARAM id="s1_seq_st13_v" value="-0.166666641831398"/>
+  <PARAM id="s1_seq_st14_g"/>
+  <PARAM id="s1_seq_st14_v"/>
+  <PARAM id="s1_seq_st15_g"/>
+  <PARAM id="s1_seq_st15_v" value="0.5833333730697632"/>
+  <PARAM id="s1_seq_st16_g"/>
+  <PARAM id="s1_seq_st16_v" value="0.8333333730697632"/>
+  <PARAM id="s1_seq_st1_g"/>
+  <PARAM id="s1_seq_st1_v"/>
+  <PARAM id="s1_seq_st2_g"/>
+  <PARAM id="s1_seq_st2_v"/>
+  <PARAM id="s1_seq_st3_g"/>
+  <PARAM id="s1_seq_st3_v" value="1.0"/>
+  <PARAM id="s1_seq_st4_g"/>
+  <PARAM id="s1_seq_st4_v"/>
+  <PARAM id="s1_seq_st5_g"/>
+  <PARAM id="s1_seq_st5_v"/>
+  <PARAM id="s1_seq_st6_g"/>
+  <PARAM id="s1_seq_st6_v"/>
+  <PARAM id="s1_seq_st7_g"/>
+  <PARAM id="s1_seq_st7_v" value="1.0"/>
+  <PARAM id="s1_seq_st8_g"/>
+  <PARAM id="s1_seq_st8_v" value="0.416666716337204"/>
+  <PARAM id="s1_seq_st9_g"/>
+  <PARAM id="s1_seq_st9_v"/>
+  <PARAM id="s1_seq_swing"/>
+  <PARAM id="s2_env2_attack" value="0.04500000178813934"/>
+  <PARAM id="s2_env2_decay" value="0.6000000238418579"/>
+  <PARAM id="s2_env2_release"/>
+  <PARAM id="s2_env2_sustain"/>
+  <PARAM id="s2_feg_amount"/>
+  <PARAM id="s2_feg_mode"/>
+  <PARAM id="s2_feg_pt1_t"/>
+  <PARAM id="s2_feg_pt1_v"/>
+  <PARAM id="s2_feg_pt2_t"/>
+  <PARAM id="s2_feg_pt2_v"/>
+  <PARAM id="s2_feg_pt3_t"/>
+  <PARAM id="s2_feg_pt3_v"/>
+  <PARAM id="s2_feg_pt4_t"/>
+  <PARAM id="s2_feg_pt4_v"/>
+  <PARAM id="s2_feg_pt5_t"/>
+  <PARAM id="s2_feg_pt5_v"/>
+  <PARAM id="s2_feg_pt6_t"/>
+  <PARAM id="s2_feg_pt6_v"/>
+  <PARAM id="s2_feg_smooth"/>
+  <PARAM id="s2_feg_sync"/>
+  <PARAM id="s2_feg_target" value="0.0"/>
+  <PARAM id="s2_feg_time"/>
+  <PARAM id="s2_flt_keytrack" value="0.5"/>
+  <PARAM id="s2_flt_routing"/>
+  <PARAM id="s2_flt_vel_sens" value="0.25"/>
+  <PARAM id="s2_lfo1_depth"/>
+  <PARAM id="s2_lfo1_fade"/>
+  <PARAM id="s2_lfo1_rate"/>
+  <PARAM id="s2_lfo1_sync"/>
+  <PARAM id="s2_mod1_amt"/>
+  <PARAM id="s2_mod1_dst"/>
+  <PARAM id="s2_mod1_src"/>
+  <PARAM id="s2_mod2_amt"/>
+  <PARAM id="s2_mod2_dst"/>
+  <PARAM id="s2_mod2_src"/>
+  <PARAM id="s2_mod3_amt"/>
+  <PARAM id="s2_mod3_dst"/>
+  <PARAM id="s2_mod3_src"/>
+  <PARAM id="s2_mod4_amt"/>
+  <PARAM id="s2_mod4_dst"/>
+  <PARAM id="s2_mod4_src"/>
+  <PARAM id="s2_osc1_morph" value="0.0"/>
+  <PARAM id="s2_osc1_pan" value="-2.235174179077148e-8"/>
+  <PARAM id="s2_osc1_phase"/>
+  <PARAM id="s2_osc1_semi"/>
+  <PARAM id="s2_osc2_morph" value="0.0"/>
+  <PARAM id="s2_osc2_pan" value="-2.235174179077148e-8"/>
+  <PARAM id="s2_osc2_phase"/>
+  <PARAM id="s2_osc2_semi"/>
+  <PARAM id="s2_seq_amount"/>
+  <PARAM id="s2_seq_gate"/>
+  <PARAM id="s2_seq_length"/>
+  <PARAM id="s2_seq_mode"/>
+  <PARAM id="s2_seq_rate"/>
+  <PARAM id="s2_seq_st10_g"/>
+  <PARAM id="s2_seq_st10_v"/>
+  <PARAM id="s2_seq_st11_g"/>
+  <PARAM id="s2_seq_st11_v"/>
+  <PARAM id="s2_seq_st12_g"/>
+  <PARAM id="s2_seq_st12_v"/>
+  <PARAM id="s2_seq_st13_g"/>
+  <PARAM id="s2_seq_st13_v"/>
+  <PARAM id="s2_seq_st14_g"/>
+  <PARAM id="s2_seq_st14_v"/>
+  <PARAM id="s2_seq_st15_g"/>
+  <PARAM id="s2_seq_st15_v"/>
+  <PARAM id="s2_seq_st16_g"/>
+  <PARAM id="s2_seq_st16_v"/>
+  <PARAM id="s2_seq_st1_g"/>
+  <PARAM id="s2_seq_st1_v"/>
+  <PARAM id="s2_seq_st2_g"/>
+  <PARAM id="s2_seq_st2_v"/>
+  <PARAM id="s2_seq_st3_g"/>
+  <PARAM id="s2_seq_st3_v"/>
+  <PARAM id="s2_seq_st4_g"/>
+  <PARAM id="s2_seq_st4_v"/>
+  <PARAM id="s2_seq_st5_g"/>
+  <PARAM id="s2_seq_st5_v"/>
+  <PARAM id="s2_seq_st6_g"/>
+  <PARAM id="s2_seq_st6_v"/>
+  <PARAM id="s2_seq_st7_g"/>
+  <PARAM id="s2_seq_st7_v"/>
+  <PARAM id="s2_seq_st8_g"/>
+  <PARAM id="s2_seq_st8_v"/>
+  <PARAM id="s2_seq_st9_g"/>
+  <PARAM id="s2_seq_st9_v"/>
+  <PARAM id="s2_seq_swing"/>
+</PARAMETERS>
