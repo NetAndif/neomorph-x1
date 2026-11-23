@@ -2,7 +2,7 @@
 
 Open Source Virtual Analog Synthesizer VST3/AU Plugin inspired by the Yamaha AN1x with advanced Editor &amp; Cyberpunk UI.
 
-<img width="1688" height="979" alt="Screenshot_NeomorphX1" src="https://github.com/user-attachments/assets/1deaa2ef-3bc7-43c1-9cbe-4d6234610626" />
+<img width="1408" height="822" alt="Screenshot_NeomorphX1" src="https://github.com/user-attachments/assets/5a710898-2712-4d96-863f-fb73a6566a4a" />
 
 ## Features
 
