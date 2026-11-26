@@ -1,4 +1,4 @@
-<h1><img width="32" height="32" alt="icon" src="https://github.com/user-attachments/assets/65b877e2-c2bf-4fba-bab9-e2aa4ad00432" /> Neomorph X1</h1>
+# Neomorph X1
 
 Open Source Virtual Analog Synthesizer VST3/AU Plugin inspired by the Yamaha AN1x with advanced Editor &amp; Cyberpunk UI.
 
@@ -69,7 +69,7 @@ brew install cmake
 
 #### 2. Configure & Build (Universal Binary)
 ```bash
-git clone https://github.com/<your-username>/neomorph-x1.git
+git clone https://github.com/NetAndif/neomorph-x1.git
 cd neomorph-x1
 
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
@@ -89,9 +89,9 @@ Pre-built GitHub releases (or bundles copied from another Mac) are **ad-hoc sign
 
 To allow macOS to run the unsigned binaries, remove the quarantine attribute in Terminal:
 ```bash
-xattr -cr "/Applications/Neomorph X1.app"
-xattr -cr ~/Library/Audio/Plug-Ins/VST3/"Neomorph X1.vst3"
-xattr -cr ~/Library/Audio/Plug-Ins/Components/"Neomorph X1.component"
+xattr -cr "/Applications/NeomorphX1.app"
+xattr -cr ~/Library/Audio/Plug-Ins/VST3/"NeomorphX1.vst3"
+xattr -cr ~/Library/Audio/Plug-Ins/Components/"NeomorphX1.component"
 ```
 Alternatively, open **System Settings → Privacy & Security**, scroll down to the **Security** section, and click **Open Anyway** / **Allow Anyway** next to the blocked Neomorph X1 entry.
 
@@ -117,7 +117,7 @@ sudo apt install -y build-essential cmake git pkg-config \
 
 #### 2. Configure & Build
 ```bash
-git clone https://github.com/<your-username>/neomorph-x1.git
+git clone https://github.com/NetAndif/neomorph-x1.git
 cd neomorph-x1
 
 cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -127,8 +127,8 @@ cmake --build build --config Release -j$(nproc)
 #### 3. Install VST3 & Standalone Binary
 ```bash
 mkdir -p ~/.vst3 ~/.local/bin
-cp -r "build/NeomorphX1_artefacts/Release/VST3/Neomorph X1.vst3" ~/.vst3/
-cp "build/NeomorphX1_artefacts/Release/Standalone/Neomorph X1" ~/.local/bin/
+cp -r "build/NeomorphX1_artefacts/Release/VST3/NeomorphX1.vst3" ~/.vst3/
+cp "build/NeomorphX1_artefacts/Release/Standalone/NeomorphX1" ~/.local/bin/
 ```
 
 ---
@@ -141,7 +141,7 @@ cp "build/NeomorphX1_artefacts/Release/Standalone/Neomorph X1" ~/.local/bin/
 
 #### 2. Configure & Build (PowerShell or x64 Native Tools Command Prompt)
 ```powershell
-git clone https://github.com/<your-username>/neomorph-x1.git
+git clone https://github.com/NetAndif/neomorph-x1.git
 cd neomorph-x1
 
 cmake -B build -G "Visual Studio 17 2022" -A x64
@@ -150,8 +150,8 @@ cmake --build build --config Release --parallel
 
 #### 3. Install VST3 & Standalone Executable
 Copy the build outputs from `build\NeomorphX1_artefacts\Release\`:
-* **VST3 Plugin:** Copy `Neomorph X1.vst3` to `C:\Program Files\Common Files\VST3\`
-* **Standalone App:** Copy `Neomorph X1.exe` to any folder of your choice (e.g., `C:\Program Files\Neomorph X1\`)
+* **VST3 Plugin:** Copy `NeomorphX1.vst3` to `C:\Program Files\Common Files\VST3\`
+* **Standalone App:** Copy `NeomorphX1.exe` to any folder of your choice (e.g., `C:\Program Files\NeomorphX1\`)
 
 *(Note: If Windows Defender SmartScreen displays a warning on unsigned standalone builds, click **More info → Run anyway**.)*
 
