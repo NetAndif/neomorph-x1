@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS presetName="Outer Orbit Electric" presetCategory="Factory/Keys &amp; Plucks"
-            presetAuthor="" presetNotes="">
+            presetAuthor="NetAndif" presetNotes="">
   <PARAM id="scene_1" value="0.609000027179718"/>
   <PARAM id="scene_morph" value="0.26"/>
   <PARAM id="scene_2" value="0.531000018119812"/>
@@ -26,11 +26,11 @@
   <PARAM id="s1_env1_attack" value="0.006"/>
   <PARAM id="s1_env1_decay" value="1.28"/>
   <PARAM id="s1_env1_sustain" value="0.34"/>
-  <PARAM id="s1_env1_release" value="1.9"/>
+  <PARAM id="s1_env1_release" value="1.015000104904175"/>
   <PARAM id="s1_env2_attack" value="0.004"/>
   <PARAM id="s1_env2_decay" value="0.42"/>
   <PARAM id="s1_env2_sustain" value="0.08"/>
-  <PARAM id="s1_env2_release" value="1.2"/>
+  <PARAM id="s1_env2_release" value="0.862000048160553"/>
   <PARAM id="s1_lfo1_rate" value="0.24"/>
   <PARAM id="s1_lfo1_fade" value="1.2"/>
   <PARAM id="s1_lfo1_depth" value="0.32"/>
@@ -61,7 +61,7 @@
   <PARAM id="s2_env1_attack" value="0.008"/>
   <PARAM id="s2_env1_decay" value="1.5"/>
   <PARAM id="s2_env1_sustain" value="0.28"/>
-  <PARAM id="s2_env1_release" value="2.2"/>
+  <PARAM id="s2_env1_release" value="0.8760000467300415"/>
   <PARAM id="s2_lfo1_rate" value="0.18"/>
   <PARAM id="s2_lfo1_fade" value="1.6"/>
   <PARAM id="s2_lfo1_depth" value="0.38"/>
@@ -156,7 +156,7 @@
   <PARAM id="s1_seq_swing"/>
   <PARAM id="s2_env2_attack" value="0.04500000178813934"/>
   <PARAM id="s2_env2_decay" value="0.6000000238418579"/>
-  <PARAM id="s2_env2_release"/>
+  <PARAM id="s2_env2_release" value="0.4550000131130219"/>
   <PARAM id="s2_env2_sustain"/>
   <PARAM id="s2_feg_amount"/>
   <PARAM id="s2_feg_mode" value="2.0"/>

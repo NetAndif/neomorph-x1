@@ -2,6 +2,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
+#include <vector>
+#include <utility>
 
 class NeomorphX1AudioProcessor : public juce::AudioProcessor
 {
@@ -312,6 +314,7 @@ public:
         std::atomic<float>* scene2Level = nullptr;
         std::atomic<float>* pitchWheel  = nullptr;
         std::atomic<float>* modWheel    = nullptr;
+        std::atomic<float>* voiceMode   = nullptr; // 0 = Poly, 1 = Mono, 2 = Legato
         std::array<std::atomic<float>*, 10> matrixKnobs {};
         std::atomic<float> currentBpm { 120.0f };
         mutable std::array<std::atomic<int>, 2> activeSeqStep { -1, -1 };
@@ -370,6 +373,8 @@ private:
     juce::String currentPresetAuthor {};
     juce::String currentPresetNotes  {};
     std::atomic<bool> panicRequested { false };
+    std::vector<std::pair<int, float>> heldMonoNotes; // (midiNote, velocity) für Last-Note-Priority
+    int activeMonoNote = -1;
 
     // Audio- & MIDI-Telemetrie
     std::atomic<double> currentSampleRateHz { 44100.0 };

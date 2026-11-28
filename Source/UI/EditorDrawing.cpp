@@ -202,6 +202,30 @@ void NeomorphX1AudioProcessorEditor::drawBottomStatusStrip (juce::Graphics& g, j
     sec1.removeFromRight (6.0f);
 
     auto sec1Top = sec1.removeFromTop (sec1.getHeight() * 0.50f);
+
+    const float modePillW = juce::jmin (62.0f, sec1Top.getWidth() * 0.36f);
+    auto modePillRect = sec1Top.removeFromRight (modePillW).reduced (0.0f, 1.5f);
+    voiceModeClickArea = modePillRect;
+
+    int currentVoiceMode = 0;
+    if (auto* vmParam = audioProcessor.apvts.getRawParameterValue ("voice_mode"))
+        currentVoiceMode = juce::jlimit (0, 2, static_cast<int> (vmParam->load()));
+
+    const char* modeLabels[3] = { "POLY", "MONO", "LEGATO" };
+    const auto modeColour = (currentVoiceMode == 0) ? cyan
+                          : (currentVoiceMode == 1) ? magenta
+                                                    : amber;
+
+    g.setColour (juce::Colour::fromRGB (8, 13, 20).withAlpha (0.90f));
+    g.fillRoundedRectangle (modePillRect, 3.0f);
+    g.setColour (modeColour.withAlpha (0.85f));
+    g.drawRoundedRectangle (modePillRect, 3.0f, 1.0f);
+    g.setColour (modeColour);
+    g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+    g.drawText (modeLabels[currentVoiceMode], modePillRect, juce::Justification::centred);
+
+    sec1Top.removeFromRight (4.0f);
+
     const float ledSize = 6.0f;
     auto ledRect = juce::Rectangle<float> (sec1Top.getX(), sec1Top.getCentreY() - ledSize * 0.5f, ledSize, ledSize);
 
@@ -223,11 +247,11 @@ void NeomorphX1AudioProcessorEditor::drawBottomStatusStrip (juce::Graphics& g, j
     if (lastNote >= 0)
     {
         const auto noteName = juce::MidiMessage::getMidiNoteName (lastNote, true, true, 4);
-        midiText = juce::String::formatted ("MIDI // %s  V%03d", noteName.toRawUTF8(), lastVel);
+        midiText = juce::String::formatted ("MIDI // %s V%03d", noteName.toRawUTF8(), lastVel);
     }
 
     g.setColour (lastNote >= 0 ? cyan : juce::Colour::fromRGB (120, 155, 180));
-    g.setFont (juce::FontOptions (11.0f, juce::Font::bold));
+    g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
     g.drawText (midiText, sec1Top.withTrimmedLeft (10.0f), juce::Justification::centredLeft, true);
 
     const int voices = juce::jlimit (0, 16, audioProcessor.getActiveVoiceCount());

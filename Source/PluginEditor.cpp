@@ -1911,6 +1911,41 @@ void NeomorphX1AudioProcessorEditor::resized()
 
 void NeomorphX1AudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
 {
+    if (voiceModeClickArea.contains (event.position))
+    {
+        if (auto* param = audioProcessor.apvts.getParameter ("voice_mode"))
+        {
+            const int curIdx = juce::roundToInt (param->getValue() * 2.0f);
+            const char* names[3] = { "POLY (16 VOICES)", "MONO (RETRIGGER)", "LEGATO (GLIDE)" };
+
+            if (event.mods.isRightButtonDown())
+            {
+                juce::PopupMenu m;
+                m.addSectionHeader ("VOICE MODE");
+                m.addItem (1, "Poly (16 Voices)", true, curIdx == 0);
+                m.addItem (2, "Mono (Retrigger)", true, curIdx == 1);
+                m.addItem (3, "Legato (No Retrigger)", true, curIdx == 2);
+                m.showMenuAsync (juce::PopupMenu::Options(), [this, param, names] (int res)
+                {
+                    if (res >= 1 && res <= 3)
+                    {
+                        const int nextIdx = res - 1;
+                        param->setValueNotifyingHost (static_cast<float> (nextIdx) * 0.5f);
+                        triggerLcdNotification ("VOICE MODE", names[nextIdx]);
+                        repaint (bottomStripBounds.toNearestInt().expanded (2));
+                    }
+                });
+                return;
+            }
+
+            const int nextIdx = (curIdx + 1) % 3;
+            param->setValueNotifyingHost (static_cast<float> (nextIdx) * 0.5f);
+            triggerLcdNotification ("VOICE MODE", names[nextIdx]);
+            repaint (bottomStripBounds.toNearestInt().expanded (2));
+        }
+        return;
+    }
+
     if (event.mods.isLeftButtonDown() && scopeClickArea.contains (event.position))
     {
         const int nextMode = (static_cast<int> (bottomStripMode) + 1) % static_cast<int> (BottomStripMode::NumModes);
@@ -1919,6 +1954,7 @@ void NeomorphX1AudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
         return;
     }
 
+    /*
     if (event.mods.isRightButtonDown())
     {
         const float relX = event.position.x / static_cast<float> (getWidth());
@@ -1930,4 +1966,5 @@ void NeomorphX1AudioProcessorEditor::mouseDown (const juce::MouseEvent& event)
             juce::String::formatted ("Pixel: %d, %d\nRelativ: %.4ff, %.4ff",
                                      event.x, event.y, relX, relY));
     }
+    */
 }

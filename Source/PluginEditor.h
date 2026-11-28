@@ -245,6 +245,7 @@ private:
     BottomStripMode bottomStripMode = BottomStripMode::Oscilloscope;
     juce::Rectangle<float> bottomStripBounds;
     juce::Rectangle<float> scopeClickArea;
+    juce::Rectangle<float> voiceModeClickArea;
     std::array<float, NeomorphX1AudioProcessor::scopeBufferSize> scopeCache {};
     float smoothedLevelL   = 0.0f;
     float smoothedLevelR   = 0.0f;

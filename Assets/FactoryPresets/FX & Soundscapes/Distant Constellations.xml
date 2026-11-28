@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS presetName="Distant Constellations" presetCategory="Factory/FX &amp; Soundscapes"
-            presetAuthor="NetAndif" presetNotes="Warm hybrid FM/analog electric piano. Velocity controls bell tine bite, LFO adds gentle stereo tremolo.">
+            presetAuthor="NetAndif" presetNotes="Floating, crystalline ambient drone with glassy overtones, wide stereo depth, and gentle spectral movement.">
   <PARAM id="scene_1" value="0.7480000257492065"/>
   <PARAM id="scene_morph" value="0.32"/>
   <PARAM id="scene_2" value="0.7450000643730164"/>

@@ -2,6 +2,7 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
 #include <cmath>
+#include <algorithm>
 
 namespace
 {
@@ -295,6 +296,23 @@ namespace
             }
         }
 
+        void retargetLegatoNote (int midiNoteNumber, float velocity, bool retriggerEnvs)
+        {
+            currentMidiNote = midiNoteNumber;
+            noteVelocity    = velocity;
+            noteIsHeld      = true;
+
+            if (retriggerEnvs)
+            {
+                for (size_t s = 0; s < 2; ++s)
+                {
+                    updateEnvelopeParams (s);
+                    sceneStates[s].ampEnv.noteOn();
+                    sceneStates[s].modEnv.noteOn();
+                }
+            }
+        }
+
         void stopNote (float, bool allowTailOff) override
         {
             noteIsHeld = false;
@@ -406,9 +424,6 @@ namespace
                         const float stepSec = (60.0f / hostBpm) * seqBeatDivs[rateIdx];
                         state.seqPhase += 1.0f / juce::jmax (1.0f, stepSec * static_cast<float> (sr));
 
-                        const float swingOffset = ((state.seqCurrentStep % 2) == 1) ? (swing * 0.35f) : 0.0f;
-                        const float effectivePhase = state.seqPhase - swingOffset;
-
                         if (state.seqPhase >= 1.0f)
                         {
                             state.seqPhase -= 1.0f;
@@ -418,20 +433,28 @@ namespace
                             const bool stepActive = (scP.stepSeq.stepGate[static_cast<size_t> (state.seqCurrentStep)]->load() > 0.5f);
                             if (noteIsHeld && stepActive)
                             {
-                                state.seqGateOpen = true;
-                                if (seqMode[s] == 1)
+                                if (seqMode[s] == 1 && (! state.seqGateOpen || gateLen < 0.99f))
                                 {
                                     state.ampEnv.noteOn();
                                     state.modEnv.noteOn();
                                 }
+                                state.seqGateOpen = true;
                             }
                             else
                             {
+                                if (seqMode[s] == 1 && state.seqGateOpen)
+                                {
+                                    state.ampEnv.noteOff();
+                                    state.modEnv.noteOff();
+                                }
                                 state.seqGateOpen = false;
                             }
                         }
 
-                        if (seqMode[s] == 1 && state.seqGateOpen && effectivePhase >= gateLen)
+                        const float swingOffset    = ((state.seqCurrentStep % 2) == 1) ? (swing * 0.35f) : 0.0f;
+                        const float effectivePhase = state.seqPhase - swingOffset;
+
+                        if (seqMode[s] == 1 && state.seqGateOpen && gateLen < 0.99f && effectivePhase >= gateLen)
                         {
                             state.seqGateOpen = false;
                             state.ampEnv.noteOff();
@@ -852,6 +875,7 @@ void NeomorphX1AudioProcessor::cacheParameterPointers()
     paramCache.scene2Level = apvts.getRawParameterValue ("scene_2");
     paramCache.pitchWheel  = apvts.getRawParameterValue ("pitch_wheel");
     paramCache.modWheel    = apvts.getRawParameterValue ("mod_wheel");
+    paramCache.voiceMode   = apvts.getRawParameterValue ("voice_mode");
 
     for (size_t i = 0; i < 10; ++i)
         paramCache.matrixKnobs[i] = apvts.getRawParameterValue ("knob_" + juce::String (static_cast<int> (i + 1)));
@@ -990,6 +1014,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout NeomorphX1AudioProcessor::cr
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "mod_wheel", 1 }, "Mod Wheel",
         juce::NormalisableRange<float> (0.0f, 1.0f, 0.001f), 0.0f));
+
+    params.push_back (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "voice_mode", 1 }, "Voice Mode",
+        juce::StringArray { "Poly", "Mono", "Legato" }, 0));
 
     const juce::StringArray waveforms = {
         "Basic Analog", "PWM / Pulse", "Formant", "Digital Fold", "SuperSaw", "Vocal Morph",
@@ -1936,6 +1964,8 @@ void NeomorphX1AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         synth.allNotesOff (0, false);
         midiMessages.clear();
         activeVoiceCount.store (0);
+        heldMonoNotes.clear();
+        activeMonoNote = -1;
         return;
     }
 
@@ -2082,6 +2112,123 @@ void NeomorphX1AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
 
             midiActivityFlag.store (true);
         }
+    }
+
+    const int vMode = (paramCache.voiceMode != nullptr)
+                          ? static_cast<int> (paramCache.voiceMode->load())
+                          : 0;
+
+    if (vMode == 0)
+    {
+        if (! heldMonoNotes.empty() || activeMonoNote >= 0)
+        {
+            heldMonoNotes.clear();
+            activeMonoNote = -1;
+            synth.allNotesOff (0, true);
+        }
+    }
+    else
+    {
+        juce::MidiBuffer processedMidi;
+
+        for (const auto metadata : midiMessages)
+        {
+            const auto msg = metadata.getMessage();
+            const int samplePos = metadata.samplePosition;
+
+            if (msg.isNoteOn())
+            {
+                const int note  = msg.getNoteNumber();
+                const float vel = msg.getFloatVelocity();
+
+                heldMonoNotes.erase (
+                    std::remove_if (heldMonoNotes.begin(), heldMonoNotes.end(),
+                                    [note] (const auto& p) { return p.first == note; }),
+                    heldMonoNotes.end());
+                heldMonoNotes.emplace_back (note, vel);
+
+                NeomorphVoice* activeVoice = nullptr;
+                for (int i = 0; i < synth.getNumVoices(); ++i)
+                {
+                    if (auto* v = dynamic_cast<NeomorphVoice*> (synth.getVoice (i)))
+                    {
+                        if (v->isVoiceActive())
+                        {
+                            if (activeVoice == nullptr)
+                                activeVoice = v;
+                            else
+                                v->stopNote (0.0f, true); // Sanftes Ausklingen statt hartem Cut
+                        }
+                    }
+                }
+
+                // Auch retargeten, wenn die Stimme gerade noch im Release ausklingt!
+                if (activeVoice != nullptr)
+                {
+                    activeVoice->retargetLegatoNote (note, vel, vMode == 1);
+                }
+                else
+                {
+                    processedMidi.addEvent (msg, samplePos);
+                }
+
+                activeMonoNote = note;
+            }
+            else if (msg.isNoteOff())
+            {
+                const int note = msg.getNoteNumber();
+                heldMonoNotes.erase (
+                    std::remove_if (heldMonoNotes.begin(), heldMonoNotes.end(),
+                                    [note] (const auto& p) { return p.first == note; }),
+                    heldMonoNotes.end());
+
+                if (! heldMonoNotes.empty())
+                {
+                    const int prevNote  = heldMonoNotes.back().first;
+                    const float prevVel = heldMonoNotes.back().second;
+
+                    if (prevNote != activeMonoNote)
+                    {
+                        NeomorphVoice* activeVoice = nullptr;
+                        for (int i = 0; i < synth.getNumVoices(); ++i)
+                        {
+                            if (auto* v = dynamic_cast<NeomorphVoice*> (synth.getVoice (i)))
+                            {
+                                if (v->isVoiceActive())
+                                {
+                                    activeVoice = v;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (activeVoice != nullptr)
+                            activeVoice->retargetLegatoNote (prevNote, prevVel, vMode == 1);
+                        else
+                            processedMidi.addEvent (juce::MidiMessage::noteOn (msg.getChannel(), prevNote, prevVel), samplePos);
+
+                        activeMonoNote = prevNote;
+                    }
+                }
+                else
+                {
+                    activeMonoNote = -1;
+                    // Direktes Note-Off an alle aktiven Stimmen, unabhängig von der ursprünglichen Start-Note
+                    for (int i = 0; i < synth.getNumVoices(); ++i)
+                    {
+                        if (auto* v = dynamic_cast<NeomorphVoice*> (synth.getVoice (i)))
+                            if (v->isVoiceActive())
+                                v->stopNote (0.0f, true);
+                    }
+                }
+            }
+            else
+            {
+                processedMidi.addEvent (msg, samplePos);
+            }
+        }
+
+        midiMessages.swapWith (processedMidi);
     }
 
     const int numSamples = buffer.getNumSamples();
