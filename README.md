@@ -155,3 +155,8 @@ Copy the build outputs from `build\NeomorphX1_artefacts\Release\`:
 
 *(Note: If Windows Defender SmartScreen displays a warning on unsigned standalone builds, click **More info → Run anyway**.)*
 
+## License
+
+This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0-or-later)** – see the [LICENSE](LICENSE) file for details.
+
+Built with [JUCE](https://juce.com) (licensed under AGPLv3).
