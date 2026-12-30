@@ -1213,8 +1213,8 @@ void NeomorphX1AudioProcessorEditor::showSettingsMenu()
     menu.addItem (3, "Copy Scene 2 -> Scene 1");
     menu.addItem (4, "Swap Scene 1 <-> Scene 2");
     menu.addSeparator();
-	
-	juce::PopupMenu midiMenu;
+
+    juce::PopupMenu midiMenu;
     midiMenu.addItem (30, "Soft-Takeover (Pickup)", true, audioProcessor.isMidiPickupEnabled());
     midiMenu.addSeparator();
     midiMenu.addItem (31, "Save MIDI Mappings...");
@@ -1222,7 +1222,7 @@ void NeomorphX1AudioProcessorEditor::showSettingsMenu()
     midiMenu.addSeparator();
     midiMenu.addItem (33, "Clear All MIDI Mappings");
     menu.addSubMenu ("MIDI Mappings", midiMenu);
-	menu.addSeparator();
+    menu.addSeparator();
 
     juce::PopupMenu scaleMenu;
     scaleMenu.addItem (10, "80%  (896 x 504)");
@@ -1236,6 +1236,9 @@ void NeomorphX1AudioProcessorEditor::showSettingsMenu()
         menu.addSeparator();
         menu.addItem (20, "Standalone Options...");
     }
+
+    menu.addSeparator();
+    menu.addItem (99, "About Neomorph X1...");
 
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&settingsButton),
                         [this] (int result)
@@ -1299,7 +1302,7 @@ void NeomorphX1AudioProcessorEditor::showSettingsMenu()
                     clickOptionsButton (topLevel);
                 }
                 break;
-			case 30:
+            case 30:
             {
                 const bool newState = ! audioProcessor.isMidiPickupEnabled();
                 audioProcessor.setMidiPickupEnabled (newState);
@@ -1325,6 +1328,38 @@ void NeomorphX1AudioProcessorEditor::showSettingsMenu()
             case 52: handleRenameOrMovePresetClick(); break;
             case 53: handleDeletePresetClick(); break;
             case 54: handleRestoreFactoryPresetsClick(); break;
+            case 99:
+            {
+                auto* aw = new juce::AlertWindow ("ABOUT NEOMORPH X1",
+                                                  "",
+                                                  juce::MessageBoxIconType::InfoIcon,
+                                                  this);
+
+                const juce::String aboutText =
+                    "NEOMORPH X1 v" JucePlugin_VersionString "\n\n"
+                    "Build Date: " __DATE__ "\n"
+                    "Built with JUCE " + juce::String (JUCE_MAJOR_VERSION) + "."
+                                       + juce::String (JUCE_MINOR_VERSION) + "."
+                                       + juce::String (JUCE_BUILDNUMBER) + "\n"
+                    "Author: NetAndif";
+
+                aw->setMessage (aboutText);
+
+            auto* linkBtn = new juce::HyperlinkButton ("GitHub: NetAndif/neomorph-x1",
+                                                       juce::URL ("https://github.com/NetAndif/neomorph-x1"));
+            linkBtn->setName (""); // verhindert ein zusätzliches Label im AlertWindow
+            linkBtn->setSize (340, 24);
+            linkBtn->setColour (juce::HyperlinkButton::textColourId, juce::Colours::cyan);
+            aw->addCustomComponent (linkBtn);
+
+                aw->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
+
+                aw->enterModalState (true, juce::ModalCallbackFunction::create ([aw] (int)
+                {
+                    delete aw;
+                }), true);
+                break;
+            }
             default:
                 break;
         }
