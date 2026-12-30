@@ -1345,9 +1345,9 @@ void NeomorphX1AudioProcessorEditor::showSettingsMenu()
 
                 aw->setMessage (aboutText);
 
-            auto* linkBtn = new juce::HyperlinkButton ("GitHub: NetAndif/neomorph-x1",
+            auto* linkBtn = new juce::HyperlinkButton ("https://github.com/NetAndif/neomorph-x1",
                                                        juce::URL ("https://github.com/NetAndif/neomorph-x1"));
-            linkBtn->setName (""); // verhindert ein zusätzliches Label im AlertWindow
+            linkBtn->setName ("");
             linkBtn->setSize (340, 24);
             linkBtn->setColour (juce::HyperlinkButton::textColourId, juce::Colours::cyan);
             aw->addCustomComponent (linkBtn);
