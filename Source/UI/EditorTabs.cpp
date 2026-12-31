@@ -9,7 +9,7 @@ void NeomorphX1AudioProcessorEditor::initTabControls()
     // --- Tab 1: Oscillators Controls ---
     const juce::StringArray waveformItems = {
         "Basic Analog", "PWM / Pulse", "Formant", "Digital Fold", "SuperSaw", "Vocal Morph",
-        "FM Bell / Metallic", "Sub + Harmonics", "Bitcrush / LoFi", "Sync Lead"
+        "FM Bell / Metallic", "Sub + Harmonics", "Bitcrush / LoFi", "Sync Lead", "User Drawn"
     };
 
     for (size_t i = 0; i < oscControls.size(); ++i)

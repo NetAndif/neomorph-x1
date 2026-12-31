@@ -579,6 +579,14 @@ void NeomorphX1AudioProcessorEditor::drawOscillatorSection (juce::Graphics& g,
                 sample = 2.0f * slaveT - 1.0f;
             break;
             }
+            case 10: // User Drawn Waveform (pos steuert Phase-Warp / Bend)
+            {
+                // Optional: Mit dem POS-Regler die gezeichnete Welle etwas stauchen/dehnen
+                const float bend = 1.0f + pos * 2.0f;
+                const float warpedT = std::pow (t, bend);
+                sample = audioProcessor.sampleUserWaveform (warpedT);
+                break;
+            }
             default:
             {
                 sample = 0.6f * std::sin (t * juce::MathConstants<float>::twoPi)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "UI/UserWaveformEditor.h"
 #include <array>
 #include <vector>
 #include <utility>
@@ -356,6 +357,15 @@ public:
         }
     }
 
+    static constexpr int userWaveSize = 256;
+    using UserWaveformArray = std::array<float, userWaveSize>;
+
+    UserWaveformArray getUserWaveform() const;
+    void setUserWaveform (const UserWaveformArray& newWave);
+
+    // Optional fürs lineare Auslesen direkt im Oszillator (Phase 0.0 .. 1.0):
+    float sampleUserWaveform (float phase01) const noexcept;
+
     juce::AudioProcessorValueTreeState apvts;
 
 private:
@@ -396,6 +406,11 @@ private:
     std::array<std::atomic<bool>, numAssignKnobs> assignPickupLocked {};
     std::array<std::atomic<float>, numAssignKnobs> lastMidiCCNorm {};
 	std::array<std::atomic<int>, numAssignKnobs> assignKnobCCMode {};
+
+    mutable juce::SpinLock userWaveLock;
+    UserWaveformArray userWaveform {};
+    void saveUserWaveformToXml (juce::XmlElement& xml) const;
+    void loadUserWaveformFromXml (const juce::XmlElement& xml);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NeomorphX1AudioProcessor)
 };

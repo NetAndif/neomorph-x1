@@ -85,6 +85,7 @@ target_sources(NeomorphX1
         Source/UI/StepSeqCanvas.cpp
         Source/UI/EditorDrawing.cpp
         Source/UI/EditorTabs.cpp
+        Source/UI/UserWaveformEditor.h
 )
 
 # Linken gegen BinaryData (falls vorhanden) und JUCE Module

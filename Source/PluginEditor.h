@@ -7,6 +7,7 @@
 #include "UI/CustomControls.h"
 #include "UI/FreeEgCanvas.h"
 #include "UI/StepSeqCanvas.h"
+#include "UI/UserWaveformEditor.h"
 
 class NeomorphX1AudioProcessorEditor : public juce::AudioProcessorEditor,
                                        private juce::Timer
@@ -184,7 +185,8 @@ private:
 
     juce::Image backgroundImage;
     std::array<juce::Image, static_cast<size_t> (ActiveTab::NumTabs)> tabImages;
-    std::array<juce::TextButton, static_cast<size_t> (ActiveTab::NumTabs)> tabButtons;
+    // std::array<juce::TextButton, static_cast<size_t> (ActiveTab::NumTabs)> tabButtons;
+    std::array<TopBarPresetButton, static_cast<size_t> (ActiveTab::NumTabs)> tabButtons;
     juce::TextButton settingsButton;
 
     // Top-Bar Preset-Verwaltung

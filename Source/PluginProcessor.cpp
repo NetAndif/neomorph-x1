@@ -56,7 +56,8 @@ namespace
         }
     };
 
-    inline float evaluateWavetable (int waveType, float phase, float pos, float morph)
+    inline float evaluateWavetable (int waveType, float phase, float pos, float morph,
+                                const NeomorphX1AudioProcessor* proc = nullptr)
     {
         const float t = phase - std::floor (phase);
         float sample  = 0.0f;
@@ -138,6 +139,20 @@ namespace
                 const float syncRatio = 1.0f + pos * 5.0f;
                 const float slaveT    = std::fmod (t * syncRatio, 1.0f);
                 sample = 2.0f * slaveT - 1.0f;
+            break;
+            }
+            case 10: // User Drawn Waveform
+            {
+                if (proc != nullptr)
+                {
+                    const float bend = 1.0f + pos * 2.0f;
+                    const float warpedT = std::pow (t, bend);
+                    sample = proc->sampleUserWaveform (warpedT);
+                }
+                else
+                {
+                    sample = std::sin (t * juce::MathConstants<float>::twoPi);
+                }
             break;
             }
             default:
@@ -233,8 +248,11 @@ namespace
     class NeomorphVoice : public juce::SynthesiserVoice
     {
     public:
-        explicit NeomorphVoice (const NeomorphX1AudioProcessor::EngineParamCache& cacheRef)
-            : cache (cacheRef) {}
+        NeomorphVoice (const NeomorphX1AudioProcessor::EngineParamCache& cacheRef,
+                       NeomorphX1AudioProcessor& p)
+            : cache (cacheRef),
+              owner (p)
+        {}
 
         bool canPlaySound (juce::SynthesiserSound* sound) override
         {
@@ -683,7 +701,7 @@ namespace
                         if (state.oscPhase[o] >= 1.0f)
                             state.oscPhase[o] -= std::floor (state.oscPhase[o]);
 
-                        const float raw = evaluateWavetable (wave, state.oscPhase[o], pos, mrph) * lvl;
+                        const float raw = evaluateWavetable (wave, state.oscPhase[o], pos, mrph, &owner) * lvl;
 
                         const float panAngle = (pan + 1.0f) * 0.25f * juce::MathConstants<float>::pi;
                         const float lGain    = std::cos (panAngle);
@@ -826,6 +844,7 @@ namespace
         float noteVelocity   = 0.0f;
         float pitchWheelNorm = 0.0f;
         bool noteIsHeld      = false;
+        NeomorphX1AudioProcessor& owner;
     };
 }
 
@@ -857,11 +876,45 @@ NeomorphX1AudioProcessor::NeomorphX1AudioProcessor()
 
     synth.addSound (new NeomorphSound());
     for (int i = 0; i < 16; ++i)
-        synth.addVoice (new NeomorphVoice (paramCache));
+        synth.addVoice (new NeomorphVoice (paramCache, *this));
 
     ensureDefaultPresetExists();
     migrateLegacyRootPresets();
     installFactoryPresets (false);
+
+    for (int i = 0; i < userWaveSize; ++i)
+    {
+        const float phase = static_cast<float> (i) / static_cast<float> (userWaveSize);
+        userWaveform[static_cast<size_t> (i)] = std::sin (phase * juce::MathConstants<float>::twoPi);
+    }
+
+}
+
+NeomorphX1AudioProcessor::UserWaveformArray NeomorphX1AudioProcessor::getUserWaveform() const
+{
+    const juce::SpinLock::ScopedLockType sl (userWaveLock);
+    return userWaveform;
+}
+
+void NeomorphX1AudioProcessor::setUserWaveform (const UserWaveformArray& newWave)
+{
+    const juce::SpinLock::ScopedLockType sl (userWaveLock);
+    userWaveform = newWave;
+}
+
+float NeomorphX1AudioProcessor::sampleUserWaveform (float phase01) const noexcept
+{
+    // Phase sicher in [0, 1) wrappen
+    phase01 = phase01 - std::floor (phase01);
+
+    const float exactIdx = phase01 * static_cast<float> (userWaveSize);
+    const int i0 = static_cast<int> (exactIdx) % userWaveSize;
+    const int i1 = (i0 + 1) % userWaveSize;
+    const float frac = exactIdx - std::floor (exactIdx);
+
+    // Kurzer Lock-freier Direktzugriff auf ein float-Array reicht für Audio-Echtzeit zum Testen völlig aus
+    return userWaveform[static_cast<size_t> (i0)] * (1.0f - frac)
+         + userWaveform[static_cast<size_t> (i1)] * frac;
 }
 
 NeomorphX1AudioProcessor::~NeomorphX1AudioProcessor()
@@ -1021,7 +1074,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout NeomorphX1AudioProcessor::cr
 
     const juce::StringArray waveforms = {
         "Basic Analog", "PWM / Pulse", "Formant", "Digital Fold", "SuperSaw", "Vocal Morph",
-        "FM Bell / Metallic", "Sub + Harmonics", "Bitcrush / LoFi", "Sync Lead" // <-- Neu
+        "FM Bell / Metallic", "Sub + Harmonics", "Bitcrush / LoFi", "Sync Lead", "User Drawn" // <-- Neu
     };
 
     for (int scene = 1; scene <= 2; ++scene)
@@ -1606,7 +1659,7 @@ bool NeomorphX1AudioProcessor::loadPresetFromFile (const juce::File& file,
 
     const auto loadedName = xml->getStringAttribute ("presetName", file.getFileNameWithoutExtension());
     apvts.replaceState (juce::ValueTree::fromXml (*xml));
-
+    loadUserWaveformFromXml (*xml);
     const auto rootDir     = getPresetDirectory();
     const auto factoryRoot = getFactoryPresetDirectory();
     const bool isInFactory = file.isAChildOf (factoryRoot);
@@ -1808,6 +1861,15 @@ void NeomorphX1AudioProcessor::loadInitPatch()
     for (auto* param : getParameters())
         param->setValueNotifyingHost (param->getDefaultValue());
 
+    // User-Wellenform wieder auf sauberen Sinus zurücksetzen
+    UserWaveformArray sineWave {};
+    for (int i = 0; i < userWaveSize; ++i)
+    {
+        const float phase = static_cast<float> (i) / static_cast<float> (userWaveSize);
+        sineWave[static_cast<size_t> (i)] = std::sin (phase * juce::MathConstants<float>::twoPi);
+    }
+    setUserWaveform (sineWave);
+
     currentPresetName      = "Init";
     currentPresetCategory  = "";
     currentPresetFile      = getPresetDirectory().getChildFile ("Init.xml");
@@ -1919,6 +1981,38 @@ void NeomorphX1AudioProcessor::randomizeSceneParameters (int scene)
                 else
                     rangedParam->setValueNotifyingHost (rng.nextFloat());
             }
+        }
+    }
+}
+
+void NeomorphX1AudioProcessor::saveUserWaveformToXml (juce::XmlElement& xml) const
+{
+    const auto wave = getUserWaveform();
+    juce::StringArray samples;
+    samples.ensureStorageAllocated (userWaveSize);
+
+    for (float s : wave)
+        samples.add (juce::String (s, 5));
+
+    if (auto* waveXml = xml.createNewChildElement ("UserWaveform"))
+        waveXml->setAttribute ("data", samples.joinIntoString (","));
+}
+
+void NeomorphX1AudioProcessor::loadUserWaveformFromXml (const juce::XmlElement& xml)
+{
+    if (auto* waveXml = xml.getChildByName ("UserWaveform"))
+    {
+        const auto dataStr = waveXml->getStringAttribute ("data");
+        juce::StringArray tokens;
+        tokens.addTokens (dataStr, ",", "");
+
+        if (tokens.size() == userWaveSize)
+        {
+            UserWaveformArray loadedWave {};
+            for (int i = 0; i < userWaveSize; ++i)
+                loadedWave[static_cast<size_t> (i)] = juce::jlimit (-1.0f, 1.0f, tokens[i].getFloatValue());
+
+            setUserWaveform (loadedWave);
         }
     }
 }
@@ -2323,6 +2417,7 @@ void NeomorphX1AudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 			xml->setAttribute ("assignMidiMode_" + juce::String (k + 1),
 								assignKnobCCMode[static_cast<size_t> (k)].load (std::memory_order_acquire));
 		}
+        saveUserWaveformToXml (*xml);
         copyXmlToBinary (*xml, destData);
     }
 }
@@ -2347,7 +2442,7 @@ void NeomorphX1AudioProcessor::setStateInformation (const void* data, int sizeIn
 			const int savedMode = xmlState->getIntAttribute ("assignMidiMode_" + juce::String (k + 1), 0);
 			assignKnobCCMode[static_cast<size_t> (k)].store (juce::jlimit (0, 2, savedMode), std::memory_order_release);
         }
-
+        loadUserWaveformFromXml (*xmlState);
         apvts.replaceState (juce::ValueTree::fromXml (*xmlState));
     }
 }

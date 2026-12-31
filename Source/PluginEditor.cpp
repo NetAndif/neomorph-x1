@@ -165,6 +165,26 @@ NeomorphX1AudioProcessorEditor::NeomorphX1AudioProcessorEditor (NeomorphX1AudioP
         btn.setAlpha (0.0f);
         btn.setMouseCursor (juce::MouseCursor::PointingHandCursor);
         btn.onClick = [this, i] { setActiveTab (static_cast<ActiveTab> (i)); };
+
+        if (i == 0) // OSC-Tab
+        {
+            btn.setTooltip ("Oscillators (Right-Click: Draw User Waveform)");
+            btn.onRightClick = [this]
+            {
+                auto editor = std::make_unique<UserWaveformEditor> (
+                    audioProcessor.getUserWaveform(),
+                    [this] (const UserWaveformEditor::WaveformArray& newWave)
+                    {
+                        audioProcessor.setUserWaveform (newWave);
+                    });
+
+                juce::CallOutBox::launchAsynchronously (
+                    std::move (editor),
+                    tabButtons[0].getScreenBounds(),
+                    nullptr);
+            };
+        }
+
         addAndMakeVisible (btn);
     }
 
