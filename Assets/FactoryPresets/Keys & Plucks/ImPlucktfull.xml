@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS presetName="ImPlucktfull" presetIsSaved="1" presetCategory="Factory/Keys &amp; Plucks"
-            presetAuthor="NetAndif" presetNotes="">
+            presetAuthor="NetAndif" presetNotes="Layered, detuned synth keys with a soft filtered attack, a sustained body and expressive filter modulation.">
   <PARAM id="knob_1" value="1.0"/>
   <PARAM id="knob_10" value="0.0"/>
   <PARAM id="knob_2" value="0.5"/>

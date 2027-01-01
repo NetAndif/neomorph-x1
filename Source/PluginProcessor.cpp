@@ -368,432 +368,437 @@ namespace
 
         void controllerMoved (int, int) override {}
 
-        void renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples) override
+void renderNextBlock (juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples) override
+{
+    if (! isVoiceActive())
+        return;
+
+    const double sr = getSampleRate();
+    if (sr <= 0.0)
+        return;
+
+    for (size_t s = 0; s < 2; ++s)
+        updateEnvelopeParams (s);
+
+    const float s1Gain    = cache.scene1Level->load();
+    const float baseMorph = cache.sceneMorph->load();
+    const float s2Gain    = cache.scene2Level->load();
+    const float uiPitch   = cache.pitchWheel->load();
+    const float modWheel  = cache.modWheel->load();
+    const float hostBpm   = juce::jmax (20.0f, cache.currentBpm.load());
+
+    const float totalPitchSemi = juce::jlimit (-1.0f, 1.0f, pitchWheelNorm + uiPitch) * 2.0f;
+
+    auto* outL = outputBuffer.getWritePointer (0);
+    auto* outR = outputBuffer.getNumChannels() > 1 ? outputBuffer.getWritePointer (1) : nullptr;
+
+    constexpr int   seqLengths[3]  = { 8, 12, 16 };
+    constexpr float seqBeatDivs[6] = { 1.0f, 0.5f, 0.75f, 0.25f, 1.0f / 6.0f, 0.125f };
+    constexpr float lfoBeatDivs[6] = { 1.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f };
+
+    for (int sampleIdx = 0; sampleIdx < numSamples; ++sampleIdx)
+    {
+        std::array<float, 2> ampEnvArr { 0.0f, 0.0f };
+        std::array<float, 2> modEnvArr { 0.0f, 0.0f };
+        std::array<float, 2> fegRawVal { 0.0f, 0.0f };
+        std::array<int, 2>   fegTarget { 0, 0 };
+        std::array<float, 2> seqRawVal { 0.0f, 0.0f };
+        std::array<int, 2>   seqMode   { 0, 0 };
+        std::array<float, 2> lfoSine   { 0.0f, 0.0f };
+        std::array<float, 2> lfoTri    { 0.0f, 0.0f };
+        std::array<float, 2> lfoSaw    { 0.0f, 0.0f };
+
+        float morphModOffset = 0.0f;
+        const float keyNorm  = (static_cast<float> (currentMidiNote) - 60.0f) / 36.0f;
+
+        // 1. Envelopes, Free EG & Step Sequencer pro Scene auswerten
+        for (size_t s = 0; s < 2; ++s)
         {
-            if (! isVoiceActive())
-                return;
+            auto& state     = sceneStates[s];
+            const auto& scP = cache.scenes[s];
 
-            const double sr = getSampleRate();
-            if (sr <= 0.0)
-                return;
+            ampEnvArr[s] = state.ampEnv.getNextSample();
+            modEnvArr[s] = state.modEnv.getNextSample();
 
-            for (size_t s = 0; s < 2; ++s)
-                updateEnvelopeParams (s);
+            fegTarget[s] = static_cast<int> (scP.freeEg.target->load());
+            fegRawVal[s] = evaluateFreeEg (scP.freeEg,
+                                           state.freeEgPhase,
+                                           state.freeEgSmoothed,
+                                           state.freeEgReleased,
+                                           state.freeEgDir,
+                                           sr, hostBpm);
+            if (fegTarget[s] == 5)
+                morphModOffset += fegRawVal[s] * 0.5f;
 
-            const float s1Gain    = cache.scene1Level->load();
-            const float baseMorph = cache.sceneMorph->load();
-            const float s2Gain    = cache.scene2Level->load();
-            const float uiPitch   = cache.pitchWheel->load();
-            const float modWheel  = cache.modWheel->load();
-            const float hostBpm   = juce::jmax (20.0f, cache.currentBpm.load());
-
-            const float totalPitchSemi = juce::jlimit (-1.0f, 1.0f, pitchWheelNorm + uiPitch) * 2.0f;
-
-            auto* outL = outputBuffer.getWritePointer (0);
-            auto* outR = outputBuffer.getNumChannels() > 1 ? outputBuffer.getWritePointer (1) : nullptr;
-
-            constexpr int   seqLengths[3]  = { 8, 12, 16 };
-            constexpr float seqBeatDivs[6] = { 1.0f, 0.5f, 0.75f, 0.25f, 1.0f / 6.0f, 0.125f };
-            constexpr float lfoBeatDivs[6] = { 1.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f };
-
-            for (int sampleIdx = 0; sampleIdx < numSamples; ++sampleIdx)
+            seqMode[s] = static_cast<int> (scP.stepSeq.mode->load());
+            if (seqMode[s] > 0)
             {
-                std::array<float, 2> ampEnvArr { 0.0f, 0.0f };
-                std::array<float, 2> modEnvArr { 0.0f, 0.0f };
-                std::array<float, 2> fegRawVal { 0.0f, 0.0f };
-                std::array<int, 2>   fegTarget { 0, 0 };
-                std::array<float, 2> seqRawVal { 0.0f, 0.0f };
-                std::array<int, 2>   seqMode   { 0, 0 };
-                std::array<float, 2> lfoSine   { 0.0f, 0.0f };
-                std::array<float, 2> lfoTri    { 0.0f, 0.0f };
-                std::array<float, 2> lfoSaw    { 0.0f, 0.0f };
+                const int numSteps  = seqLengths[juce::jlimit (0, 2, static_cast<int> (scP.stepSeq.length->load()))];
+                const int rateIdx   = juce::jlimit (0, 5, static_cast<int> (scP.stepSeq.rate->load()));
+                const float gateLen = scP.stepSeq.gate->load();
+                const float swing   = scP.stepSeq.swing->load();
+                const float amt     = scP.stepSeq.amount->load();
 
-                float morphModOffset = 0.0f;
-                const float keyNorm  = (static_cast<float> (currentMidiNote) - 60.0f) / 36.0f;
+                const float stepSec = (60.0f / hostBpm) * seqBeatDivs[rateIdx];
+                state.seqPhase += 1.0f / juce::jmax (1.0f, stepSec * static_cast<float> (sr));
 
-                // 1. Envelopes, Free EG & Step Sequencer pro Scene auswerten
-                for (size_t s = 0; s < 2; ++s)
+                if (state.seqPhase >= 1.0f)
                 {
-                    auto& state     = sceneStates[s];
-                    const auto& scP = cache.scenes[s];
+                    state.seqPhase -= 1.0f;
+                    state.seqCurrentStep = (state.seqCurrentStep + 1) % numSteps;
+                    cache.activeSeqStep[s].store (state.seqCurrentStep);
 
-                    ampEnvArr[s] = state.ampEnv.getNextSample();
-                    modEnvArr[s] = state.modEnv.getNextSample();
-
-                    fegTarget[s] = static_cast<int> (scP.freeEg.target->load());
-                    fegRawVal[s] = evaluateFreeEg (scP.freeEg,
-                                                   state.freeEgPhase,
-                                                   state.freeEgSmoothed,
-                                                   state.freeEgReleased,
-                                                   state.freeEgDir,
-                                                   sr, hostBpm);
-                    if (fegTarget[s] == 5)
-                        morphModOffset += fegRawVal[s] * 0.5f;
-
-                    seqMode[s] = static_cast<int> (scP.stepSeq.mode->load());
-                    if (seqMode[s] > 0)
+                    const bool stepActive = (scP.stepSeq.stepGate[static_cast<size_t> (state.seqCurrentStep)]->load() > 0.5f);
+                    if (noteIsHeld && stepActive)
                     {
-                        const int numSteps  = seqLengths[juce::jlimit (0, 2, static_cast<int> (scP.stepSeq.length->load()))];
-                        const int rateIdx   = juce::jlimit (0, 5, static_cast<int> (scP.stepSeq.rate->load()));
-                        const float gateLen = scP.stepSeq.gate->load();
-                        const float swing   = scP.stepSeq.swing->load();
-                        const float amt     = scP.stepSeq.amount->load();
-
-                        const float stepSec = (60.0f / hostBpm) * seqBeatDivs[rateIdx];
-                        state.seqPhase += 1.0f / juce::jmax (1.0f, stepSec * static_cast<float> (sr));
-
-                        if (state.seqPhase >= 1.0f)
+                        if (seqMode[s] == 1 && (! state.seqGateOpen || gateLen < 0.99f))
                         {
-                            state.seqPhase -= 1.0f;
-                            state.seqCurrentStep = (state.seqCurrentStep + 1) % numSteps;
-                            cache.activeSeqStep[s].store (state.seqCurrentStep);
-
-                            const bool stepActive = (scP.stepSeq.stepGate[static_cast<size_t> (state.seqCurrentStep)]->load() > 0.5f);
-                            if (noteIsHeld && stepActive)
-                            {
-                                if (seqMode[s] == 1 && (! state.seqGateOpen || gateLen < 0.99f))
-                                {
-                                    state.ampEnv.noteOn();
-                                    state.modEnv.noteOn();
-                                }
-                                state.seqGateOpen = true;
-                            }
-                            else
-                            {
-                                if (seqMode[s] == 1 && state.seqGateOpen)
-                                {
-                                    state.ampEnv.noteOff();
-                                    state.modEnv.noteOff();
-                                }
-                                state.seqGateOpen = false;
-                            }
+                            state.ampEnv.noteOn();
+                            state.modEnv.noteOn();
                         }
-
-                        const float swingOffset    = ((state.seqCurrentStep % 2) == 1) ? (swing * 0.35f) : 0.0f;
-                        const float effectivePhase = state.seqPhase - swingOffset;
-
-                        if (seqMode[s] == 1 && state.seqGateOpen && gateLen < 0.99f && effectivePhase >= gateLen)
+                        state.seqGateOpen = true;
+                    }
+                    else
+                    {
+                        if (seqMode[s] == 1 && state.seqGateOpen)
                         {
-                            state.seqGateOpen = false;
                             state.ampEnv.noteOff();
                             state.modEnv.noteOff();
                         }
-
-                        const size_t stIdx = static_cast<size_t> (juce::jlimit (0, 15, state.seqCurrentStep));
-                        const bool active  = (scP.stepSeq.stepGate[stIdx]->load() > 0.5f);
-                        const float targetStepVal = active ? scP.stepSeq.stepVal[stIdx]->load() : 0.0f;
-
-                        const float glideCoeff = (seqMode[s] == 1)
-                                                     ? (1.0f - std::pow (amt, 0.25f) * 0.996f)
-                                                     : 0.02f;
-                        state.seqSmoothedVal += glideCoeff * (targetStepVal - state.seqSmoothedVal);
-
-                        seqRawVal[s] = (seqMode[s] == 1) ? state.seqSmoothedVal
-                                                         : (state.seqSmoothedVal * amt);
-
-                        if (seqMode[s] == 4)
-                            morphModOffset += seqRawVal[s] * 0.5f;
+                        state.seqGateOpen = false;
                     }
                 }
 
-                // 2. LFO 1 Rate & Depth Modulationen aus der Matrix sammeln und LFO 1 berechnen
-                for (size_t s = 0; s < 2; ++s)
+                const float swingOffset    = ((state.seqCurrentStep % 2) == 1) ? (swing * 0.35f) : 0.0f;
+                const float effectivePhase = state.seqPhase - swingOffset;
+
+                if (seqMode[s] == 1 && state.seqGateOpen && gateLen < 0.99f && effectivePhase >= gateLen)
                 {
-                    auto& state     = sceneStates[s];
-                    const auto& scP = cache.scenes[s];
-
-                    float lfoRateMod  = 0.0f;
-                    float lfoDepthMod = 0.0f;
-
-                    for (size_t m = 0; m < 4; ++m)
-                    {
-                        const int dstIdx = static_cast<int> (scP.modSlots[m].dst->load());
-                        if (dstIdx != 12 && dstIdx != 13)
-                            continue;
-
-                        const int srcIdx = static_cast<int> (scP.modSlots[m].src->load());
-                        const float amt  = scP.modSlots[m].amount->load();
-                        if (srcIdx == 0 || std::abs (amt) < 0.0001f)
-                            continue;
-
-                        float srcVal = 0.0f;
-                        switch (srcIdx)
-                        {
-                            case 4:  srcVal = modWheel;     break;
-                            case 5:  srcVal = noteVelocity; break;
-                            case 6:  srcVal = keyNorm;      break;
-                            case 7:  srcVal = ampEnvArr[s]; break;
-                            case 8:  srcVal = modEnvArr[s]; break;
-                            case 9:  srcVal = fegRawVal[s]; break;
-                            case 10: srcVal = seqRawVal[s]; break;
-                            default:
-                                if (srcIdx >= 11 && srcIdx <= 18)
-                                    srcVal = cache.matrixKnobs[static_cast<size_t> (srcIdx - 9)]->load();
-                                break;
-                        }
-
-                        if (dstIdx == 12)
-                            lfoRateMod += srcVal * amt;
-                        else if (dstIdx == 13)
-                            lfoDepthMod += srcVal * amt;
-                    }
-
-                    const int lfoSync  = static_cast<int> (scP.lfo1.sync->load());
-                    const float fadeT  = scP.lfo1.fade->load();
-                    const float depth  = juce::jlimit (0.0f, 1.0f, scP.lfo1.depth->load() + lfoDepthMod);
-
-                    float lfoFreqHz = scP.lfo1.rate->load() * std::pow (2.0f, lfoRateMod * 3.0f);
-                    if (lfoSync > 0 && hostBpm > 1.0f)
-                    {
-                        const float periodSec = (60.0f / hostBpm) * lfoBeatDivs[juce::jlimit (0, 5, lfoSync)];
-                        lfoFreqHz = 1.0f / juce::jmax (0.005f, periodSec);
-                    }
-
-                    state.lfoPhase += lfoFreqHz / static_cast<float> (sr);
-                    if (state.lfoPhase >= 1.0f)
-                        state.lfoPhase -= std::floor (state.lfoPhase);
-
-                    if (fadeT > 0.005f)
-                        state.lfoFadeGain = juce::jmin (1.0f, state.lfoFadeGain + 1.0f / (fadeT * static_cast<float> (sr)));
-                    else
-                        state.lfoFadeGain = 1.0f;
-
-                    const float envLfo = state.lfoFadeGain * depth;
-                    const float p      = state.lfoPhase;
-
-                    lfoSine[s] = std::sin (p * juce::MathConstants<float>::twoPi) * envLfo;
-                    lfoTri[s]  = (1.0f - 4.0f * std::abs (std::round (p - 0.25f) - (p - 0.25f))) * envLfo;
-                    lfoSaw[s]  = (2.0f * p - 1.0f) * envLfo;
-
-                    if (sampleIdx == 0)
-                        cache.liveLfoOut[s].store (lfoSine[s]);
+                    state.seqGateOpen = false;
+                    state.ampEnv.noteOff();
+                    state.modEnv.noteOff();
                 }
 
-                struct SceneModAccum
+                const size_t stIdx = static_cast<size_t> (juce::jlimit (0, 15, state.seqCurrentStep));
+                const bool active  = (scP.stepSeq.stepGate[stIdx]->load() > 0.5f);
+                const float targetStepVal = active ? scP.stepSeq.stepVal[stIdx]->load()
+                                                   : (seqMode[s] == 8 ? -1.0f : 0.0f);
+
+                const float glideCoeff = (seqMode[s] == 1)
+                                             ? (1.0f - std::pow (amt, 0.25f) * 0.996f)
+                                             : 0.02f;
+                state.seqSmoothedVal += glideCoeff * (targetStepVal - state.seqSmoothedVal);
+
+                seqRawVal[s] = (seqMode[s] == 1) ? state.seqSmoothedVal
+                                                 : (state.seqSmoothedVal * amt);
+
+                if (seqMode[s] == 4)
+                    morphModOffset += seqRawVal[s] * 0.5f;
+            }
+        }
+
+        // 2. LFO 1 Rate & Depth Modulationen aus der Matrix sammeln und LFO 1 berechnen
+        for (size_t s = 0; s < 2; ++s)
+        {
+            auto& state     = sceneStates[s];
+            const auto& scP = cache.scenes[s];
+
+            float lfoRateMod  = 0.0f;
+            float lfoDepthMod = 0.0f;
+
+            for (size_t m = 0; m < 4; ++m)
+            {
+                const int dstIdx = static_cast<int> (scP.modSlots[m].dst->load());
+                if (dstIdx != 12 && dstIdx != 13)
+                    continue;
+
+                const int srcIdx = static_cast<int> (scP.modSlots[m].src->load());
+                const float amt  = scP.modSlots[m].amount->load();
+                if (srcIdx == 0 || std::abs (amt) < 0.0001f)
+                    continue;
+
+                float srcVal = 0.0f;
+                switch (srcIdx)
                 {
-                    float cutoffOct = 0.0f;
-                    float resonance = 0.0f;
-                    float osc1Semi  = 0.0f;
-                    float osc2Semi  = 0.0f;
-                    float osc1Pos   = 0.0f;
-                    float osc2Pos   = 0.0f;
-                    float oscMorph  = 0.0f;
-                    float osc1Lvl   = 0.0f;
-                    float osc2Lvl   = 0.0f;
-                    float osc1Pan   = 0.0f;
-                    float osc2Pan   = 0.0f;
-                };
-                std::array<SceneModAccum, 2> matMod {};
-
-                for (size_t s = 0; s < 2; ++s)
-                {
-                    const auto& scP = cache.scenes[s];
-                    for (size_t m = 0; m < 4; ++m)
-                    {
-                        const int srcIdx = static_cast<int> (scP.modSlots[m].src->load());
-                        const int dstIdx = static_cast<int> (scP.modSlots[m].dst->load());
-                        const float amt  = scP.modSlots[m].amount->load();
-
-                        if (srcIdx == 0 || dstIdx == 0 || std::abs (amt) < 0.0001f)
-                            continue;
-
-                        float srcVal = 0.0f;
-                        switch (srcIdx)
-                        {
-                            case 1:  srcVal = lfoSine[s]; break;
-                            case 2:  srcVal = lfoTri[s];  break;
-                            case 3:  srcVal = lfoSaw[s];  break;
-                            case 4:  srcVal = modWheel;   break;
-                            case 5:  srcVal = noteVelocity; break;
-                            case 6:  srcVal = keyNorm;    break;
-                            case 7:  srcVal = ampEnvArr[s]; break;
-                            case 8:  srcVal = modEnvArr[s]; break;
-                            case 9:  srcVal = fegRawVal[s]; break;
-                            case 10: srcVal = seqRawVal[s]; break;
-                            default:
-                                if (srcIdx >= 11 && srcIdx <= 18)
-                                    srcVal = cache.matrixKnobs[static_cast<size_t> (srcIdx - 9)]->load();
-                                break;
-                        }
-
-                        const float modVal = srcVal * amt;
-                        auto& acc = matMod[s];
-
-                        switch (dstIdx)
-                        {
-                            case 1:  acc.cutoffOct += modVal * 4.5f;  break;
-                            case 2:  acc.resonance += modVal * 0.85f; break;
-                            case 3:  acc.osc1Semi  += modVal * 12.0f; break;
-                            case 4:  acc.osc2Semi  += modVal * 12.0f; break;
-                            case 5:  acc.osc1Semi  += modVal * 12.0f;
-                                     acc.osc2Semi  += modVal * 12.0f; break;
-                            case 6:  acc.osc1Pos   += modVal;         break;
-                            case 7:  acc.osc2Pos   += modVal;         break;
-                            case 8:  acc.oscMorph  += modVal;         break;
-                            case 9:  acc.osc1Lvl   += modVal;         break;
-                            case 10: acc.osc2Lvl   += modVal;         break;
-                            case 11: morphModOffset += modVal * 0.5f; break;
-                            case 14: acc.osc1Pan += modVal; break;
-                            case 15: acc.osc2Pan += modVal; break;
-                            case 16: acc.osc1Pan += modVal;
-                                     acc.osc2Pan += modVal; break;
-                            default: break;
-                        }
-                    }
+                    case 4:  srcVal = modWheel;     break;
+                    case 5:  srcVal = noteVelocity; break;
+                    case 6:  srcVal = keyNorm;      break;
+                    case 7:  srcVal = ampEnvArr[s]; break;
+                    case 8:  srcVal = modEnvArr[s]; break;
+                    case 9:  srcVal = fegRawVal[s]; break;
+                    case 10: srcVal = seqRawVal[s]; break;
+                    default:
+                        if (srcIdx >= 11 && srcIdx <= 18)
+                            srcVal = cache.matrixKnobs[static_cast<size_t> (srcIdx - 9)]->load();
+                        break;
                 }
 
-                const float effectiveMorph = juce::jlimit (0.0f, 1.0f, baseMorph + morphModOffset);
-                if (sampleIdx == 0)
-                    cache.liveEffectiveMorph.store (effectiveMorph);
+                if (dstIdx == 12)
+                    lfoRateMod += srcVal * amt;
+                else if (dstIdx == 13)
+                    lfoDepthMod += srcVal * amt;
+            }
 
-                const float weight1 = s1Gain * (1.0f - effectiveMorph);
-                const float weight2 = s2Gain * effectiveMorph;
+            const int lfoSync  = static_cast<int> (scP.lfo1.sync->load());
+            const float fadeT  = scP.lfo1.fade->load();
+            const float depth  = juce::jlimit (0.0f, 1.0f, scP.lfo1.depth->load() + lfoDepthMod);
 
-                float mixL = 0.0f;
-                float mixR = 0.0f;
+            float lfoFreqHz = scP.lfo1.rate->load() * std::pow (2.0f, lfoRateMod * 3.0f);
+            if (lfoSync > 0 && hostBpm > 1.0f)
+            {
+                const float periodSec = (60.0f / hostBpm) * lfoBeatDivs[juce::jlimit (0, 5, lfoSync)];
+                lfoFreqHz = 1.0f / juce::jmax (0.005f, periodSec);
+            }
 
-                for (size_t s = 0; s < 2; ++s)
+            state.lfoPhase += lfoFreqHz / static_cast<float> (sr);
+            if (state.lfoPhase >= 1.0f)
+                state.lfoPhase -= std::floor (state.lfoPhase);
+
+            if (fadeT > 0.005f)
+                state.lfoFadeGain = juce::jmin (1.0f, state.lfoFadeGain + 1.0f / (fadeT * static_cast<float> (sr)));
+            else
+                state.lfoFadeGain = 1.0f;
+
+            const float envLfo = state.lfoFadeGain * depth;
+            const float p      = state.lfoPhase;
+
+            lfoSine[s] = std::sin (p * juce::MathConstants<float>::twoPi) * envLfo;
+            lfoTri[s]  = (1.0f - 4.0f * std::abs (std::round (p - 0.25f) - (p - 0.25f))) * envLfo;
+            lfoSaw[s]  = (2.0f * p - 1.0f) * envLfo;
+
+            if (sampleIdx == 0)
+                cache.liveLfoOut[s].store (lfoSine[s]);
+        }
+
+        struct SceneModAccum
+        {
+            float cutoffOct = 0.0f;
+            float resonance = 0.0f;
+            float osc1Semi  = 0.0f;
+            float osc2Semi  = 0.0f;
+            float osc1Pos   = 0.0f;
+            float osc2Pos   = 0.0f;
+            float oscMorph  = 0.0f;
+            float osc1Lvl   = 0.0f;
+            float osc2Lvl   = 0.0f;
+            float osc1Pan   = 0.0f;
+            float osc2Pan   = 0.0f;
+        };
+        std::array<SceneModAccum, 2> matMod {};
+
+        for (size_t s = 0; s < 2; ++s)
+        {
+            const auto& scP = cache.scenes[s];
+            for (size_t m = 0; m < 4; ++m)
+            {
+                const int srcIdx = static_cast<int> (scP.modSlots[m].src->load());
+                const int dstIdx = static_cast<int> (scP.modSlots[m].dst->load());
+                const float amt  = scP.modSlots[m].amount->load();
+
+                if (srcIdx == 0 || dstIdx == 0 || std::abs (amt) < 0.0001f)
+                    continue;
+
+                float srcVal = 0.0f;
+                switch (srcIdx)
                 {
-                    auto& state     = sceneStates[s];
-                    const auto& scP = cache.scenes[s];
-                    const auto& acc = matMod[s];
-
-                    const float fegPosMod   = (fegTarget[s] == 2) ? fegRawVal[s] : 0.0f;
-                    const float fegMorphMod = (fegTarget[s] == 3) ? fegRawVal[s] : 0.0f;
-                    const float fegPitchMod = (fegTarget[s] == 4) ? (fegRawVal[s] * 12.0f) : 0.0f;
-                    const float fegCutMod   = (fegTarget[s] == 1) ? (fegRawVal[s] * 4.0f)  : 0.0f;
-                    const float fegPan1Mod  = (fegTarget[s] == 6 || fegTarget[s] == 7) ? fegRawVal[s] : 0.0f;
-                    const float fegPan2Mod  = (fegTarget[s] == 6 || fegTarget[s] == 8) ? fegRawVal[s] : 0.0f;
-                    const float fegResMod   = (fegTarget[s] == 9) ? (fegRawVal[s] * 0.85f) : 0.0f;
-
-                    const float seqPitchMod = (seqMode[s] == 1) ? (seqRawVal[s] * 12.0f) : 0.0f;
-                    const float seqCutMod   = (seqMode[s] == 2) ? (seqRawVal[s] * 4.0f)  : 0.0f;
-                    const float seqPosMod   = (seqMode[s] == 3) ? seqRawVal[s]           : 0.0f;
-
-                    float osc1L = 0.0f, osc1R = 0.0f;
-                    float osc2L = 0.0f, osc2R = 0.0f;
-
-                    for (size_t o = 0; o < 2; ++o)
-                    {
-                        const auto& oscP = scP.oscs[o];
-                        const int wave   = static_cast<int> (oscP.wave->load());
-                        const float oct  = oscP.octave->load();
-                        const float semi = oscP.semi->load();
-                        const float det  = oscP.detune->load() * 0.01f;
-
-                        const float slotPosMod   = (o == 0) ? acc.osc1Pos  : acc.osc2Pos;
-                        const float slotPitchMod = (o == 0) ? acc.osc1Semi : acc.osc2Semi;
-                        const float slotLvlMod   = (o == 0) ? acc.osc1Lvl  : acc.osc2Lvl;
-
-                        const float pos  = juce::jlimit (0.0f, 1.0f, oscP.position->load() + fegPosMod + seqPosMod + slotPosMod);
-                        const float mrph = juce::jlimit (0.0f, 1.0f, oscP.morph->load() + fegMorphMod + acc.oscMorph);
-                        const float slotPanMod = (o == 0) ? (acc.osc1Pan + fegPan1Mod)
-                                  : (acc.osc2Pan + fegPan2Mod);
-                        const float pan        = juce::jlimit (-1.0f, 1.0f, oscP.pan->load() + slotPanMod);
-                        const float lvl  = juce::jlimit (0.0f, 1.25f, oscP.level->load() + slotLvlMod);
-
-                        const float notePitch = static_cast<float> (currentMidiNote)
-                                              + (oct * 12.0f) + semi + det + totalPitchSemi
-                                              + fegPitchMod + seqPitchMod + slotPitchMod;
-                        const float freqHz = 440.0f * std::pow (2.0f, (notePitch - 69.0f) / 12.0f);
-
-                        state.oscPhase[o] += freqHz / static_cast<float> (sr);
-                        if (state.oscPhase[o] >= 1.0f)
-                            state.oscPhase[o] -= std::floor (state.oscPhase[o]);
-
-                        const float raw = evaluateWavetable (wave, state.oscPhase[o], pos, mrph, &owner) * lvl;
-
-                        const float panAngle = (pan + 1.0f) * 0.25f * juce::MathConstants<float>::pi;
-                        const float lGain    = std::cos (panAngle);
-                        const float rGain    = std::sin (panAngle);
-
-                        if (o == 0)
-                        {
-                            osc1L = raw * lGain;
-                            osc1R = raw * rGain;
-                        }
-                        else
-                        {
-                            osc2L = raw * lGain;
-                            osc2R = raw * rGain;
-                        }
-                    }
-
-                    const int fltType    = static_cast<int> (scP.filter.type->load());
-                    const int fltRouting = static_cast<int> (scP.filter.routing->load());
-
-                    float fltInL = 0.0f, fltInR = 0.0f;
-                    float bypassL = 0.0f, bypassR = 0.0f;
-
-                    if (fltRouting == 0)
-                    {
-                        fltInL = osc1L + osc2L;
-                        fltInR = osc1R + osc2R;
-                    }
-                    else if (fltRouting == 1)
-                    {
-                        fltInL  = osc1L;
-                        fltInR  = osc1R;
-                        bypassL = osc2L;
-                        bypassR = osc2R;
-                    }
-                    else
-                    {
-                        bypassL = osc1L + osc2L;
-                        bypassR = osc1R + osc2R;
-                    }
-
-                    if (fltRouting != 2)
-                    {
-                        const float baseCut  = scP.filter.cutoff->load();
-                        const float res      = juce::jlimit (0.0f, 0.98f, scP.filter.resonance->load() + acc.resonance + fegResMod);
-                        const float drive    = scP.filter.drive->load();
-                        const float envAmt   = scP.filter.envAmt->load();
-                        const float keytrack = scP.filter.keytrack->load();
-                        const float velSens  = scP.filter.velSens->load();
-
-                        if (drive > 0.001f)
-                        {
-                            const float dGain = 1.0f + drive * 4.5f;
-                            fltInL = std::tanh (fltInL * dGain) / std::tanh (dGain);
-                            fltInR = std::tanh (fltInR * dGain) / std::tanh (dGain);
-                        }
-
-                        const float keyOctaves = ((static_cast<float> (currentMidiNote) - 60.0f) / 12.0f) * keytrack;
-                        const float envOctaves = modEnvArr[s] * envAmt * 5.0f;
-                        const float velOctaves = (noteVelocity - 0.5f) * velSens * 3.0f;
-                        const float modOctaves = fegCutMod + seqCutMod + acc.cutoffOct;
-
-                        const float modCut = baseCut * std::pow (2.0f, keyOctaves + envOctaves + velOctaves + modOctaves);
-
-                        state.svfStage1.process (fltInL, fltInR, modCut, res, sr, fltType);
-                        if (fltType == 1)
-                            state.svfStage2.process (fltInL, fltInR, modCut, res * 0.45f, sr, 0);
-                    }
-
-                    const float sceneWeight = (s == 0) ? weight1 : weight2;
-                    const float voiceGain   = ampEnvArr[s] * noteVelocity * sceneWeight * 0.34f;
-
-                    mixL += (fltInL + bypassL) * voiceGain;
-                    mixR += (fltInR + bypassR) * voiceGain;
+                    case 1:  srcVal = lfoSine[s]; break;
+                    case 2:  srcVal = lfoTri[s];  break;
+                    case 3:  srcVal = lfoSaw[s];  break;
+                    case 4:  srcVal = modWheel;   break;
+                    case 5:  srcVal = noteVelocity; break;
+                    case 6:  srcVal = keyNorm;    break;
+                    case 7:  srcVal = ampEnvArr[s]; break;
+                    case 8:  srcVal = modEnvArr[s]; break;
+                    case 9:  srcVal = fegRawVal[s]; break;
+                    case 10: srcVal = seqRawVal[s]; break;
+                    default:
+                        if (srcIdx >= 11 && srcIdx <= 18)
+                            srcVal = cache.matrixKnobs[static_cast<size_t> (srcIdx - 9)]->load();
+                        break;
                 }
 
-                outL[startSample + sampleIdx] += std::tanh (mixL);
-                if (outR != nullptr)
-                    outR[startSample + sampleIdx] += std::tanh (mixR);
+                const float modVal = srcVal * amt;
+                auto& acc = matMod[s];
 
-                const bool seqKeepingAlive = noteIsHeld && (seqMode[0] == 1 || seqMode[1] == 1);
-                if (! seqKeepingAlive && ! sceneStates[0].ampEnv.isActive() && ! sceneStates[1].ampEnv.isActive())
+                switch (dstIdx)
                 {
-                    cache.activeSeqStep[0].store (-1);
-                    cache.activeSeqStep[1].store (-1);
-                    cache.liveLfoOut[0].store (0.0f);
-                    cache.liveLfoOut[1].store (0.0f);
-                    clearCurrentNote();
-                    break;
+                    case 1:  acc.cutoffOct += modVal * 4.5f;  break;
+                    case 2:  acc.resonance += modVal * 0.85f; break;
+                    case 3:  acc.osc1Semi  += modVal * 12.0f; break;
+                    case 4:  acc.osc2Semi  += modVal * 12.0f; break;
+                    case 5:  acc.osc1Semi  += modVal * 12.0f;
+                             acc.osc2Semi  += modVal * 12.0f; break;
+                    case 6:  acc.osc1Pos   += modVal;         break;
+                    case 7:  acc.osc2Pos   += modVal;         break;
+                    case 8:  acc.oscMorph  += modVal;         break;
+                    case 9:  acc.osc1Lvl   += modVal;         break;
+                    case 10: acc.osc2Lvl   += modVal;         break;
+                    case 11: morphModOffset += modVal * 0.5f; break;
+                    case 14: acc.osc1Pan += modVal; break;
+                    case 15: acc.osc2Pan += modVal; break;
+                    case 16: acc.osc1Pan += modVal;
+                             acc.osc2Pan += modVal; break;
+                    default: break;
                 }
             }
         }
+
+        const float effectiveMorph = juce::jlimit (0.0f, 1.0f, baseMorph + morphModOffset);
+        if (sampleIdx == 0)
+            cache.liveEffectiveMorph.store (effectiveMorph);
+
+        const float weight1 = s1Gain * (1.0f - effectiveMorph);
+        const float weight2 = s2Gain * effectiveMorph;
+
+        float mixL = 0.0f;
+        float mixR = 0.0f;
+
+        for (size_t s = 0; s < 2; ++s)
+        {
+            auto& state     = sceneStates[s];
+            const auto& scP = cache.scenes[s];
+            const auto& acc = matMod[s];
+
+            const float fegPosMod   = (fegTarget[s] == 2) ? fegRawVal[s] : 0.0f;
+            const float fegMorphMod = (fegTarget[s] == 3) ? fegRawVal[s] : 0.0f;
+            const float fegPitchMod = (fegTarget[s] == 4) ? (fegRawVal[s] * 12.0f) : 0.0f;
+            const float fegCutMod   = (fegTarget[s] == 1) ? (fegRawVal[s] * 4.0f)  : 0.0f;
+            const float fegPan1Mod  = (fegTarget[s] == 6 || fegTarget[s] == 7) ? fegRawVal[s] : 0.0f;
+            const float fegPan2Mod  = (fegTarget[s] == 6 || fegTarget[s] == 8) ? fegRawVal[s] : 0.0f;
+            const float fegResMod   = (fegTarget[s] == 9) ? (fegRawVal[s] * 0.85f) : 0.0f;
+
+            const float seqPitchMod = (seqMode[s] == 1) ? (seqRawVal[s] * 12.0f) : 0.0f;
+            const float seqCutMod   = (seqMode[s] == 2) ? (seqRawVal[s] * 4.0f)  : 0.0f;
+            const float seqPosMod   = (seqMode[s] == 3) ? seqRawVal[s]           : 0.0f;
+            const float seqResMod   = (seqMode[s] == 5) ? (seqRawVal[s] * 0.6f)  : 0.0f;
+            const float seqDriveMod = (seqMode[s] == 6) ? (seqRawVal[s] * 0.7f)  : 0.0f;
+            const float seqPanMod   = (seqMode[s] == 7) ? seqRawVal[s]           : 0.0f;
+            const float seqLevelMod = (seqMode[s] == 8) ? juce::jlimit (0.0f, 1.5f, 1.0f + seqRawVal[s]) : 1.0f;
+
+            float osc1L = 0.0f, osc1R = 0.0f;
+            float osc2L = 0.0f, osc2R = 0.0f;
+
+            for (size_t o = 0; o < 2; ++o)
+            {
+                const auto& oscP = scP.oscs[o];
+                const int wave   = static_cast<int> (oscP.wave->load());
+                const float oct  = oscP.octave->load();
+                const float semi = oscP.semi->load();
+                const float det  = oscP.detune->load() * 0.01f;
+
+                const float slotPosMod   = (o == 0) ? acc.osc1Pos  : acc.osc2Pos;
+                const float slotPitchMod = (o == 0) ? acc.osc1Semi : acc.osc2Semi;
+                const float slotLvlMod   = (o == 0) ? acc.osc1Lvl  : acc.osc2Lvl;
+
+                const float pos  = juce::jlimit (0.0f, 1.0f, oscP.position->load() + fegPosMod + seqPosMod + slotPosMod);
+                const float mrph = juce::jlimit (0.0f, 1.0f, oscP.morph->load() + fegMorphMod + acc.oscMorph);
+                const float slotPanMod = (o == 0) ? (acc.osc1Pan + fegPan1Mod)
+                                                  : (acc.osc2Pan + fegPan2Mod);
+                const float pan  = juce::jlimit (-1.0f, 1.0f, oscP.pan->load() + slotPanMod + seqPanMod);
+                const float lvl  = juce::jlimit (0.0f, 1.25f, oscP.level->load() + slotLvlMod);
+
+                const float notePitch = static_cast<float> (currentMidiNote)
+                                      + (oct * 12.0f) + semi + det + totalPitchSemi
+                                      + fegPitchMod + seqPitchMod + slotPitchMod;
+                const float freqHz = 440.0f * std::pow (2.0f, (notePitch - 69.0f) / 12.0f);
+
+                state.oscPhase[o] += freqHz / static_cast<float> (sr);
+                if (state.oscPhase[o] >= 1.0f)
+                    state.oscPhase[o] -= std::floor (state.oscPhase[o]);
+
+                const float raw = evaluateWavetable (wave, state.oscPhase[o], pos, mrph, &owner) * lvl;
+
+                const float panAngle = (pan + 1.0f) * 0.25f * juce::MathConstants<float>::pi;
+                const float lGain    = std::cos (panAngle);
+                const float rGain    = std::sin (panAngle);
+
+                if (o == 0)
+                {
+                    osc1L = raw * lGain;
+                    osc1R = raw * rGain;
+                }
+                else
+                {
+                    osc2L = raw * lGain;
+                    osc2R = raw * rGain;
+                }
+            }
+
+            const int fltType    = static_cast<int> (scP.filter.type->load());
+            const int fltRouting = static_cast<int> (scP.filter.routing->load());
+
+            float fltInL = 0.0f, fltInR = 0.0f;
+            float bypassL = 0.0f, bypassR = 0.0f;
+
+            if (fltRouting == 0)
+            {
+                fltInL = osc1L + osc2L;
+                fltInR = osc1R + osc2R;
+            }
+            else if (fltRouting == 1)
+            {
+                fltInL  = osc1L;
+                fltInR  = osc1R;
+                bypassL = osc2L;
+                bypassR = osc2R;
+            }
+            else
+            {
+                bypassL = osc1L + osc2L;
+                bypassR = osc1R + osc2R;
+            }
+
+            if (fltRouting != 2)
+            {
+                const float baseCut  = scP.filter.cutoff->load();
+                const float res      = juce::jlimit (0.0f, 0.98f, scP.filter.resonance->load() + acc.resonance + fegResMod + seqResMod);
+                const float drive    = juce::jlimit (0.0f, 1.0f, scP.filter.drive->load() + seqDriveMod);
+                const float envAmt   = scP.filter.envAmt->load();
+                const float keytrack = scP.filter.keytrack->load();
+                const float velSens  = scP.filter.velSens->load();
+
+                if (drive > 0.001f)
+                {
+                    const float dGain = 1.0f + drive * 4.5f;
+                    fltInL = std::tanh (fltInL * dGain) / std::tanh (dGain);
+                    fltInR = std::tanh (fltInR * dGain) / std::tanh (dGain);
+                }
+
+                const float keyOctaves = ((static_cast<float> (currentMidiNote) - 60.0f) / 12.0f) * keytrack;
+                const float envOctaves = modEnvArr[s] * envAmt * 5.0f;
+                const float velOctaves = (noteVelocity - 0.5f) * velSens * 3.0f;
+                const float modOctaves = fegCutMod + seqCutMod + acc.cutoffOct;
+
+                const float modCut = baseCut * std::pow (2.0f, keyOctaves + envOctaves + velOctaves + modOctaves);
+
+                state.svfStage1.process (fltInL, fltInR, modCut, res, sr, fltType);
+                if (fltType == 1)
+                    state.svfStage2.process (fltInL, fltInR, modCut, res * 0.45f, sr, 0);
+            }
+
+            const float sceneWeight = (s == 0) ? weight1 : weight2;
+            const float voiceGain   = ampEnvArr[s] * noteVelocity * sceneWeight * seqLevelMod * 0.34f;
+
+            mixL += (fltInL + bypassL) * voiceGain;
+            mixR += (fltInR + bypassR) * voiceGain;
+        }
+
+        outL[startSample + sampleIdx] += std::tanh (mixL);
+        if (outR != nullptr)
+            outR[startSample + sampleIdx] += std::tanh (mixR);
+
+        const bool seqKeepingAlive = noteIsHeld && (seqMode[0] == 1 || seqMode[1] == 1);
+        if (! seqKeepingAlive && ! sceneStates[0].ampEnv.isActive() && ! sceneStates[1].ampEnv.isActive())
+        {
+            cache.activeSeqStep[0].store (-1);
+            cache.activeSeqStep[1].store (-1);
+            cache.liveLfoOut[0].store (0.0f);
+            cache.liveLfoOut[1].store (0.0f);
+            clearCurrentNote();
+            break;
+        }
+    }
+}
 
     private:
         struct SceneVoiceState
@@ -863,6 +868,13 @@ NeomorphX1AudioProcessor::NeomorphX1AudioProcessor()
      : apvts (*this, nullptr, "PARAMETERS", createParameterLayout())
 #endif
 {
+    juce::PropertiesFile::Options opts;
+    opts.applicationName = "NeomorphX1";
+    opts.filenameSuffix  = ".settings";
+    opts.folderName      = "NeomorphX1";
+    opts.osxLibrarySubFolder = "Application Support";
+    appProps.setStorageParameters (opts);
+
 	for (int k = 0; k < numAssignKnobs; ++k)
     {
         const auto idx = static_cast<size_t> (k);
@@ -887,7 +899,6 @@ NeomorphX1AudioProcessor::NeomorphX1AudioProcessor()
         const float phase = static_cast<float> (i) / static_cast<float> (userWaveSize);
         userWaveform[static_cast<size_t> (i)] = std::sin (phase * juce::MathConstants<float>::twoPi);
     }
-
 }
 
 NeomorphX1AudioProcessor::UserWaveformArray NeomorphX1AudioProcessor::getUserWaveform() const
@@ -1268,8 +1279,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout NeomorphX1AudioProcessor::cr
         const auto seqLabel  = sceneLabel + "Step Seq ";
 
         const juce::StringArray seqModes = {
-            "Off", "Pitch (Seq)", "Filter Cutoff", "Osc Position", "Scene Morph"
+            "Off",
+            "Pitch (Seq)",
+            "Filter Cutoff",
+            "Osc Position",
+            "Scene Morph",
+            "Filter Res",
+            "Filter Drive",
+            "Stereo Pan",
+            "Scene Level"
         };
+        
         const juce::StringArray seqLengths = {
             "8 Steps", "12 Steps", "16 Steps"
         };
@@ -1614,6 +1634,7 @@ bool NeomorphX1AudioProcessor::savePreset (const juce::String& presetName,
     if (notes.isNotEmpty())  xml->setAttribute ("presetNotes", notes);
 
     const auto targetFile = targetDir.getChildFile (cleanName + ".xml");
+    saveUserWaveformToXml (*xml);
     if (xml->writeTo (targetFile))
     {
         currentPresetName      = cleanName;
@@ -1987,6 +2008,8 @@ void NeomorphX1AudioProcessor::randomizeSceneParameters (int scene)
 
 void NeomorphX1AudioProcessor::saveUserWaveformToXml (juce::XmlElement& xml) const
 {
+    // Altes Element entfernen, falls es noch im ValueTree hing
+    xml.deleteAllChildElementsWithTagName ("UserWaveform");
     const auto wave = getUserWaveform();
     juce::StringArray samples;
     samples.ensureStorageAllocated (userWaveSize);

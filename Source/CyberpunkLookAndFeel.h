@@ -25,6 +25,13 @@ public:
         setColour (juce::PopupMenu::highlightedTextColourId, juce::Colour::fromRGB (0, 240, 255));
     }
 
+    void setUiScale (float newScale)
+    {
+        uiScale = juce::jlimit (0.71f, 1.96f, newScale);
+    }
+
+    float getUiScale() const { return uiScale; }
+
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font& /*font*/) override
     {
         return customTypeface;
@@ -198,7 +205,8 @@ public:
 
     juce::Font getComboBoxFont (juce::ComboBox& box) override
     {
-        return juce::Font (juce::FontOptions (juce::jlimit (10.5f, 13.5f, static_cast<float> (box.getHeight()) * 0.58f)));
+        return juce::Font (juce::FontOptions (juce::jlimit (9.0f, 22.0f,
+                                                            static_cast<float> (box.getHeight()) * 0.58f)));
     }
 
     void positionComboBoxText (juce::ComboBox& box, juce::Label& label) override
@@ -211,7 +219,7 @@ public:
     // 4. Popup-Menüs (Settings & Dropdown-Listen)
     juce::Font getPopupMenuFont() override
     {
-        return juce::Font (juce::FontOptions (13.5f));
+        return juce::Font (juce::FontOptions (13.5f * uiScale));
     }
 
     // 5. Cyberpunk-Buttons (falls sichtbare TextButtons verwendet werden)
@@ -247,10 +255,11 @@ public:
         const auto accent = button.findColour (juce::TextButton::buttonOnColourId);
 
         g.setColour (isOn ? accent : juce::Colour (0xffcccccc));
-        g.setFont (juce::FontOptions (12.0f));
+        g.setFont (juce::FontOptions (12.0f * uiScale));
         g.drawText (button.getButtonText(), button.getLocalBounds(), juce::Justification::centred);
     }
 
 private:
     juce::Typeface::Ptr customTypeface;
+    float uiScale = 1.0f;
 };

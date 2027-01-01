@@ -46,6 +46,8 @@ public:
     void swapSceneParameters();
     void resetSceneParameters (int scene);
     void randomizeSceneParameters (int scene);
+
+    juce::PropertiesFile* getUserSettings() { return appProps.getUserSettings(); }
 	
 	// MIDI Learn & Soft-Takeover (Abholen) für Assign 1..8
     static constexpr int numAssignKnobs = 8;
@@ -406,6 +408,14 @@ private:
     std::array<std::atomic<bool>, numAssignKnobs> assignPickupLocked {};
     std::array<std::atomic<float>, numAssignKnobs> lastMidiCCNorm {};
 	std::array<std::atomic<int>, numAssignKnobs> assignKnobCCMode {};
+
+    static juce::File getSettingsFile()
+    {
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+            .getChildFile ("NeomorphX1")
+            .getChildFile ("NeomorphX1.settings");
+    }
+    juce::ApplicationProperties appProps;
 
     mutable juce::SpinLock userWaveLock;
     UserWaveformArray userWaveform {};

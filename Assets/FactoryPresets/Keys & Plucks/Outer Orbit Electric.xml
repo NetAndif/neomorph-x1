@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS presetName="Outer Orbit Electric" presetCategory="Factory/Keys &amp; Plucks"
-            presetAuthor="NetAndif" presetNotes="">
+            presetAuthor="NetAndif" presetNotes="Spacious electric keys pair a mellow lower voice with a bright upper layer; slow LFO panning and velocity-sensitive filtering add motion.">
   <PARAM id="scene_1" value="0.609000027179718"/>
   <PARAM id="scene_morph" value="0.26"/>
   <PARAM id="scene_2" value="0.531000018119812"/>

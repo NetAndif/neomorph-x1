@@ -257,5 +257,7 @@ private:
     int peakHoldTicksR     = 0;
     int midiLedHoldTicks   = 0;
 
+    bool isInitialized = false;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NeomorphX1AudioProcessorEditor)
 };

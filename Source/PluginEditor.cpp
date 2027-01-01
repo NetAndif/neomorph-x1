@@ -342,13 +342,28 @@ NeomorphX1AudioProcessorEditor::NeomorphX1AudioProcessorEditor (NeomorphX1AudioP
 
     setResizable (true, true);
     getConstrainer()->setFixedAspectRatio (16.0 / 9.0);
-    setResizeLimits (800, 450, 2200, 1238);
 
    #if JUCE_LINUX
-    setSize (1400, 788);
+    const int defaultW = 1400;
+    const int defaultH = 788;
    #else
-    setSize (1120, 630);
+    const int defaultW = 1120;
+    const int defaultH = 630;
    #endif
+
+    if (auto* props = audioProcessor.getUserSettings())
+    {
+        const int savedW = props->getIntValue ("uiWidth", defaultW);
+        const int savedH = juce::roundToInt (static_cast<double> (savedW) / (16.0 / 9.0));
+
+        setSize (juce::jlimit (800, 2200, savedW), juce::jlimit (450, 1238, savedH));
+        setResizeLimits (800, 450, 2200, 1238);
+    }
+    else
+    {
+        setSize (defaultW, defaultH);
+    }
+    isInitialized = true;
 }
 
 NeomorphX1AudioProcessorEditor::~NeomorphX1AudioProcessorEditor()
@@ -1245,10 +1260,29 @@ void NeomorphX1AudioProcessorEditor::showSettingsMenu()
     menu.addSeparator();
 
     juce::PopupMenu scaleMenu;
-    scaleMenu.addItem (10, "80%  (896 x 504)");
-    scaleMenu.addItem (11, "100% (1120 x 630)");
-    scaleMenu.addItem (12, "125% (1400 x 788)");
-    scaleMenu.addItem (13, "150% (1680 x 945)");
+    const int currentW = getWidth();
+
+    auto addScaleItem = [&] (int itemId, const juce::String& label, int targetW)
+    {
+        scaleMenu.addItem (itemId, label, true, std::abs (currentW - targetW) <= 2);
+    };
+
+    addScaleItem (10, "80%  (896 x 504)",   896);
+    addScaleItem (11, "100% (1120 x 630)", 1120);
+    addScaleItem (12, "125% (1400 x 788)", 1400);
+    addScaleItem (13, "150% (1680 x 945)", 1680);
+
+    const bool isPreset = (std::abs (currentW - 896)  <= 2
+                        || std::abs (currentW - 1120) <= 2
+                        || std::abs (currentW - 1400) <= 2
+                        || std::abs (currentW - 1680) <= 2);
+
+    if (! isPreset)
+    {
+        scaleMenu.addSeparator();
+        scaleMenu.addItem (99, "Custom (" + juce::String (currentW) + " x " + juce::String (getHeight()) + ")", false, true);
+    }
+
     menu.addSubMenu ("UI Scale", scaleMenu);
 
     if (audioProcessor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
@@ -1961,6 +1995,14 @@ void NeomorphX1AudioProcessorEditor::resized()
         placeLfoKnob (modMatrixControls.lfoRateKnob,  0);
         placeLfoKnob (modMatrixControls.lfoFadeKnob,  1);
         placeLfoKnob (modMatrixControls.lfoDepthKnob, 2);
+    }
+    if (isInitialized)
+    {
+        if (auto* props = audioProcessor.getUserSettings())
+        {
+            props->setValue ("uiWidth", getWidth());
+            props->saveIfNeeded();
+        }
     }
 }
 

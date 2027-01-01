@@ -340,7 +340,15 @@ void NeomorphX1AudioProcessorEditor::initTabControls()
 
     // --- Tab 5: Step Sequencer Controls ---
     const juce::StringArray seqModeItems = {
-        "Off", "Pitch (Seq)", "Filter Cutoff", "Osc Position", "Scene Morph"
+        "Off",
+        "Pitch (Seq)",
+        "Filter Cutoff",
+        "Osc Position",
+        "Scene Morph",
+        "Filter Res",
+        "Filter Drive",
+        "Stereo Pan",
+        "Scene Level"
     };
     const juce::StringArray seqLengthItems = {
         "8 Steps", "12 Steps", "16 Steps"

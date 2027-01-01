@@ -75,8 +75,17 @@ void StepSeqCanvas::applyMouseEdit (const juce::MouseEvent& e, bool toggleGateOn
     }
     else
     {
+        const char* modeLabel = (mode == 2) ? "CUTOFF"
+                              : (mode == 3) ? "OSC POS"
+                              : (mode == 4) ? "MORPH"
+                              : (mode == 5) ? "FLT RES"
+                              : (mode == 6) ? "DRIVE"
+                              : (mode == 7) ? "PAN"
+                              : (mode == 8) ? "LEVEL"
+                                            : "VALUE";
+
         owner.triggerLcdNotification (
-            juce::String::formatted ("S%d // STEP %02d VALUE", owner.getEditingScene(), stepIdx + 1),
+            juce::String::formatted ("S%d // STEP %02d %s", owner.getEditingScene(), stepIdx + 1, modeLabel),
             juce::String::formatted ("%+d%%", juce::roundToInt (val * 100.0f)));
     }
 
